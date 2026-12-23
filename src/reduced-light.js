@@ -157,7 +157,17 @@ export function reducedLight(w, geo) {
     anchor,
     budget,
     allowShadows = true
-  let coaches, pending, river, trees
+  let coaches, pending, river, trees, shops, shopLoad
+  const glass = streetsideLight(w.scene).value
+  function preloadShops() {
+    if (!geo?.roads || !w.scene.userData.blocks?.length) return
+    return shopLoad ??= import('./hd-frontage.js')
+      .then(({ frontage }) => {
+        shops = frontage(w, geo, true)
+        w.dirty = true
+      })
+      .catch((error) => console.warn('Keeping map storefronts.', error))
+  }
   function preload() {
     return pending ??= import('./reduced-trains.js')
       .then(({ reducedTrains }) => reducedTrains(w))
@@ -170,7 +180,6 @@ export function reducedLight(w, geo) {
   function leave() {
     if (!budget) return
     budget = anchor = null
-    streetsideLight(w.scene).value.set(-.8, .17, .57, -1)
     supports(null)
     finish(null)
     w.shadowAt = null
@@ -178,6 +187,7 @@ export function reducedLight(w, geo) {
   }
   return {
     preload,
+    preloadShops,
     frame(now) {
       if (budget && allowShadows && sun.castShadow) allowShadows = budget(now, w.clock)
     },
@@ -190,6 +200,8 @@ export function reducedLight(w, geo) {
       shadow.map = null
       renderer.shadowMap.needsUpdate = true
       if (!reduced) {
+        glass.set(-.8, .17, .57, -1)
+        shops?.(null)
         river?.(null)
         trees?.(null)
         coaches?.(null)
@@ -203,15 +215,23 @@ export function reducedLight(w, geo) {
     update(camera) {
       const next = w.scale >= (budget ? 2.1 : 2.6) && camera.isOrthographicCamera
       const crossing = camera.isPerspectiveCamera && w.follow === 'river'
-      if (next || crossing) {
-        river ??= estuaryFinish(w, aggregateFor(w.scene))
-        trees ??= reducedFoliage(w, geo)
+      if ((next || crossing) && !river) {
+        river = estuaryFinish(w, aggregateFor(w.scene))
+        trees = reducedFoliage(w, geo)
+        w.scene.userData.loadOfficeInteriors?.()
       }
+      const storefronts = next && w.scale * camera.zoom >= 5
+      if (storefronts && !shopLoad) preloadShops()
+      shops?.(storefronts ? camera : null)
       const close = crossing || (next && w.scale * camera.zoom >= 4)
       if (close && !pending && w.trains?.length) preload()
       trees?.(next || crossing ? camera : null)
       if (!next) {
         leave()
+        if (crossing) {
+          direct.subVectors(sun.position, sun.target.position).normalize()
+          glass.set(direct.x, direct.y, direct.z, w.gold ?? 0)
+        } else glass.set(-.8, .17, .57, -1)
         river?.(crossing ? camera : null)
         coaches?.(crossing ? camera : null)
         renderer.shadowMap.enabled = sun.castShadow = false
@@ -235,7 +255,7 @@ export function reducedLight(w, geo) {
         anchor = null
         sun.position.copy(sun.target.position).addScaledVector(direction, 8700)
       }
-      streetsideLight(w.scene).value.set(direction.x, direction.y, direction.z, -1)
+      glass.set(direction.x, direction.y, direction.z, w.gold ?? 0)
       river(camera)
       supports(w.deck, w.shadowAt)
       finish ??= surfaces(w)

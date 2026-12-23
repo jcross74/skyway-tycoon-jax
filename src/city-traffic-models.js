@@ -4,6 +4,7 @@ import { distantCar } from './showcase-lod.js'
 import { cabinGeometry, loadCars } from './showcase-cabins.js'
 import { families, trafficScale } from './city-traffic-map.js'
 import { passengerLens } from './hd-view.js'
+import { reducedCarFinish } from './reduced-car-finish.js'
 
 export async function loadCityCars(w, pools, parked) {
   return cityCars(w, pools, parked, await loadCars())
@@ -104,6 +105,57 @@ function finishesFor(city) {
   return { body, distant, glass, seats, wheel }
 }
 
+// The opaque compact windows use the same panorama as the near cars. Sample
+// it directly instead of the blurred environment lighting on those pixels.
+function compactFinish(city, distant) {
+  const mat = distant.clone()
+  mat.onBeforeRender = () => {
+    mat.envMapIntensity = 1.55 * (1 - 0.95 * city.windowLight.value ** 2)
+  }
+  mat.onBeforeCompile = (shader) => {
+    distant.onBeforeCompile(shader)
+    shader.uniforms.carCity = { value: city.cityReflection }
+    shader.vertexShader =
+      'attribute float pane; varying vec3 carPane;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+        #include <begin_vertex>
+        carPane = vec3(0., 0., pane);
+        if (pane > 0.) {
+          vec2 offset = (mat3(instanceMatrix) * position).xz;
+          float travel = dot(instanceMatrix[3].xz, vec2(.014, .019));
+          carPane.xy = .083 * offset + .21 * vec2(sin(travel), cos(travel));
+        }`,
+      )
+    shader.fragmentShader =
+      'uniform sampler2D carCity; varying vec3 carPane;\n' +
+      shader.fragmentShader
+        .replace(
+          '#include <lights_fragment_maps>',
+          `
+        if (carPane.z == 0.) {
+          #include <lights_fragment_maps>
+        }`,
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `
+          if (carPane.z > 0.) {
+            vec3 ray = inverseTransformDirection(reflect(-geometryViewDir, normal), viewMatrix);
+            ray.xz += carPane.xy;
+            ray.y = .19 * ray.y + .26 * carPane.z - .049;
+            vec3 image = textureLod(carCity, equirectUv(normalize(ray)), 1.65).rgb;
+            float edge = 1. - saturate(dot(geometryViewDir, normal));
+            float gain = (.33 + .48 * edge) * (1. - .95 * evening * evening);
+            outgoingLight = .55 * outgoingLight + image * vec3(.63,.83,1.) * gain;
+          }
+          #include <opaque_fragment>`,
+        )
+  }
+  return mat
+}
+
 export function cityCars(w, pools, parked, assets) {
   const city = w.scene.userData
   const material = finishesFor(city)
@@ -118,7 +170,7 @@ export function cityCars(w, pools, parked, assets) {
     mesh.receiveShadow = true
     mesh.frustumCulled = false
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    if (mat === material.body || mat === material.distant) {
+    if (mat === material.body || mat === material.distant || mat === compact) {
       mesh.setColorAt(0, new T.Color())
       mesh.instanceColor.setUsage(T.DynamicDrawUsage)
     }
@@ -134,6 +186,9 @@ export function cityCars(w, pools, parked, assets) {
   }
 
   const models = {}
+  const compact = compactFinish(city, material.distant)
+  const close = reducedCarFinish(w.scene)
+  let reduced = !!w.low
   const part = (name) => assets.getObjectByName(name).geometry
   const wheels = batch('Rotating tyres', part('Wheel'), material.wheel, 4 * maxNear)
   for (const name of new Set(Object.values(families))) {
@@ -141,6 +196,7 @@ export function cityCars(w, pools, parked, assets) {
     const count =
       pools.reduce((sum, p) => sum + (families[p.type] === name ? p.cars.length : 0), 0) +
       parked.filter((p) => p.family === name).length
+    const geometry = distantCar(dims, reduced)
     models[name] = {
       ...dims,
       body: batch(
@@ -150,10 +206,24 @@ export function cityCars(w, pools, parked, assets) {
         maxNear,
       ),
       glass: batch(name + ' windows', part(name + 'Glass'), material.glass, maxNear),
-      seats: batch(name + ' cabin', cabinGeometry(dims, assets.getObjectByName(name + 'Driver')), material.seats, maxNear),
-      medium: batch(name + ' traffic', distantCar(dims), material.distant, Math.max(1, count)),
+      seats: batch(
+        name + ' cabin',
+        cabinGeometry(dims, assets.getObjectByName(name + 'Driver')),
+        material.seats,
+        maxNear,
+      ),
+      shells: { [reduced]: geometry },
+      medium: batch(name + ' traffic', geometry, reduced ? compact : material.distant, Math.max(1, count)),
     }
   }
+  function nearMaterials() {
+    const finish = reduced ? close : material
+    for (const family of Object.values(models)) {
+      family.body.material = finish.body
+      family.glass.material = finish.glass
+    }
+  }
+  nearMaterials()
   assets.traverse((o) => o.material?.dispose())
   const traffic = []
   pools.forEach(({ cars, type, color: tint }) => {
@@ -180,6 +250,17 @@ export function cityCars(w, pools, parked, assets) {
     transform = new T.Matrix4()
   const visible = []
   function draw(patches, dt) {
+    if (reduced !== !!w.low) {
+      reduced = !!w.low
+      nearMaterials()
+      for (const family of Object.values(models)) {
+        const { medium, shells } = family
+        const state = medium.geometry.attributes.state
+        medium.geometry = shells[reduced] ??= distantCar(family, reduced)
+        medium.geometry.setAttribute('state', state)
+        medium.material = reduced ? compact : material.distant
+      }
+    }
     for (const mesh of draws) mesh.count = 0
     // The map is orthographic. In the river view select detail by distance
     // from the real perspective lens instead of the map camera behind it.

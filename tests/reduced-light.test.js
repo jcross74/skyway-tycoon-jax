@@ -82,6 +82,35 @@ test('reduced streets and platforms share one tile and restore their base materi
   assert.equal(w.sun.shadow.intensity, 1)
 })
 
+test('reduced glass tracks the sun and restores the map after either close-up lens', () => {
+  const { w, view, camera } = fixture()
+  const sun = w.scene.userData.facadeSun.value
+  let loads = 0
+  w.scene.userData.loadOfficeInteriors = () => loads++
+  w.scale = 1
+  view.update(camera)
+  assert.equal(loads, 0)
+  assert.equal(sun.w, -1)
+  w.follow = 'river'
+  w.gold = 0.84
+  view.update(new T.PerspectiveCamera())
+  assert.equal(sun.w, 0.84)
+  assert.equal(loads, 1)
+  w.scale = 8
+  w.gold = 0.12
+  view.update(camera)
+  assert.equal(sun.w, 0.12)
+  assert.ok(Math.abs(new T.Vector3().copy(sun).length() - 1) < 1e-6)
+  w.scale = 0.5
+  view.update(camera)
+  assert.equal(sun.w, -1)
+  view.update(new T.PerspectiveCamera())
+  w.low = false
+  view.prepare()
+  assert.equal(sun.w, -1)
+  assert.equal(loads, 1)
+})
+
 test('river and city views share the panorama without allocating a second camera pass', () => {
   const { w, view, camera } = fixture()
   const base = w.surface.material

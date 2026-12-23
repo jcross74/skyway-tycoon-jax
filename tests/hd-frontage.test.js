@@ -96,4 +96,35 @@ test('street facades align to the road and respect cutaways independently of pas
   assert.deepEqual(mesh.geometry.index.array, original)
   update(null)
   assert.equal(mesh.parent.visible, false)
+
+  world.sightline = new T.Plane()
+  const reduced = frontage(world, geo, true)
+  reduced(camera)
+  const root = scene.getObjectByName('Reduced streetside shops')
+  const close = root.getObjectByName('Street elevations')
+  assert.ok(!mesh.parent.visible && root.visible)
+  assert.ok(!close.castShadow && close.receiveShadow)
+  assert.equal(close.material.clippingPlanes, null)
+  const compact = { ...T.ShaderLib.lambert, uniforms: {} }
+  close.material.onBeforeCompile(compact)
+  assert.equal(compact.uniforms.shopAtlas.value.image.width, 1024)
+  assert.equal(compact.uniforms.shopSky.value, scene.userData.cityReflection)
+  const trim = close.geometry.attributes.shop
+  let lettering = 0,
+    panes = 0
+  for (let i = 0; i < trim.count; i++) {
+    if (trim.getZ(i) === sign) lettering++
+    if (trim.getZ(i) === pane) panes++
+  }
+  assert.deepEqual([lettering, panes], [signs, windows])
+  assert.ok(close.geometry.index.count < mesh.geometry.index.count / 2)
+  const visible = close.geometry.index.array.slice()
+  record.geometry.attributes.position.setY(record.first, -1)
+  reduced(camera)
+  assert.ok(close.geometry.index.array.every((v) => v === 0))
+  record.geometry.attributes.position.setY(record.first, 0)
+  reduced(camera)
+  assert.deepEqual(close.geometry.index.array, visible)
+  reduced(null)
+  assert.equal(root.visible, false)
 })

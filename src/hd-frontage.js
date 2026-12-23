@@ -43,7 +43,7 @@ function rgb(tint) {
 
 // Meter-space facade coordinates. Walking left to right along a storefront,
 // u follows its surveyed wall and d points out toward the sidewalk.
-function batch() {
+function batch(compact = false) {
   const windows = [],
     pos = [],
     color = [],
@@ -67,7 +67,7 @@ function batch() {
     index.push(base, base + 1, base + 2, base, base + 2, base + 3)
   }
   function panel(a, b, lo, hi, d, tint, kind = 0, id = 0) {
-    if (kind === pane && id !== 8) {
+    if (!compact && kind === pane && id !== 8) {
       const u = (a + b) / 2
       windows.push({
         x: x + u * dx - 0.92 * dz,
@@ -83,7 +83,11 @@ function batch() {
   // ends when they run all the way between two adjoining pilasters.
   function trim(a, b, lo, hi, back, d, tint, kind = 0, band = false) {
     panel(a, b, lo, hi, d, tint, kind)
+    // Keep the cap on projecting ledges. From the elevated map camera
+    // the underside and tiny end faces are hidden or less than a pixel.
+    if (compact && (d - back < 0.2 || b - a < 0.18)) return
     quad([a, hi, d], [b, hi, d], [b, hi, back], [a, hi, back], tint)
+    if (compact) return
     quad([a, lo, back], [b, lo, back], [b, lo, d], [a, lo, d], tint)
     if (band) return
     quad([a, lo, back], [a, lo, d], [a, hi, d], [a, hi, back], tint)
@@ -99,7 +103,7 @@ function batch() {
     g.userData.windows = windows
     return g
   }
-  return { orient, quad, panel, trim, finish, count: () => index.length }
+  return { orient, quad, panel, trim, finish, compact, count: () => index.length }
 }
 
 // Signed distance to the edge of the pavement in front of a bay. A shop
@@ -298,6 +302,15 @@ function building(draw, block, survey, owners) {
     }
     const shop = flat && h >= 4.68 && count >= 2 && clear > 1.45 && clear < 16
     if (shop) retail(draw, width, count, h, seed + i, clear)
+    // In reduced mode the window shader supplies the jambs, transoms
+    // and sill shadows above the shop. Only the silhouette needs depth.
+    if (draw.compact) {
+      if (flat) {
+        trim(0, width, eaves - 0.46, eaves - 0.13, 0.01, 0.28, 0xb9ab95, 0, true)
+        trim(0, width, eaves - 0.09, eaves + 0.46, -0.23, 0.47, cream)
+      }
+      continue
+    }
     // Match cityBlocks' 5.5 m horizontal bays and shader window bounds.
     const lintel = ribbon ? 0x718087 : 0xdaccb7
     for (let j = shop ? 1 : 0; j < floors; j++) {
@@ -396,8 +409,8 @@ function districts(blocks) {
   return tiles
 }
 
-function buildSector(g, survey, material, owners) {
-  const draw = batch()
+function buildSector(g, survey, material, owners, compact) {
+  const draw = batch(compact)
   g.parts = []
   for (const block of g.blocks) {
     const first = draw.count()
@@ -406,7 +419,8 @@ function buildSector(g, survey, material, owners) {
   }
   if (!draw.count()) return
   const mesh = new Mesh(draw.finish(), material)
-  mesh.castShadow = mesh.receiveShadow = true
+  mesh.castShadow = !compact
+  mesh.receiveShadow = true
   mesh.name = 'Street elevations'
   return mesh
 }
@@ -431,16 +445,19 @@ function cutaway(g) {
   }
 }
 
-export function frontage(world, geo) {
-  world.scene.userData.loadOfficeInteriors?.()
+export function frontage(world, geo, compact = false) {
+  if (!compact) world.scene.userData.loadOfficeInteriors?.()
   const root = new Group()
-  root.name = 'Jacksonville streetside shops'
+  root.name = compact ? 'Reduced streetside shops' : 'Jacksonville streetside shops'
   root.visible = false
   world.scene.add(root)
   const survey = roadSurvey(geo.roads)
   const tiles = districts(world.scene.userData.blocks)
-  const material = shopMaterial(world.scene)
-  root.add(plaza(batch(), material))
+  const material = shopMaterial(world.scene, compact)
+  // These shop windows belong to surveyed blocks. Use cutaway() below
+  // for the whole wall. The landmark clipping plane would slice a sign
+  // in half while leaving its building in view.
+  if (!compact) root.add(plaza(batch(), material))
   const owners = new Map()
   const cache = new Set(),
     visible = new Set(),
@@ -450,7 +467,7 @@ export function frontage(world, geo) {
   let size = 0
   return function update(camera) {
     root.visible = !!camera
-    updateGlass(world, !!camera)
+    if (!compact) updateGlass(world, !!camera)
     if (!camera) return
     camera.updateMatrixWorld()
     camera.getWorldDirection(focus)
@@ -459,7 +476,11 @@ export function frontage(world, geo) {
     frustum.setFromProjectionMatrix(
       matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     )
-    const radius = above ? Math.min(195, Math.max(86, (camera.right * 1.65) / camera.zoom)) : 224
+    const radius = compact
+      ? 90
+      : above
+        ? Math.min(195, Math.max(86, (camera.right * 1.65) / camera.zoom))
+        : 224
     for (const g of visible) g.mesh.visible = false
     visible.clear()
     const scope = new Set()
@@ -475,9 +496,9 @@ export function frontage(world, geo) {
     candidates.sort((a, b) => a.distance - b.distance)
     let count = 0
     for (const g of candidates) {
-      if (count > 250000 || visible.size >= 24) break
+      if (compact ? count > 18000 || visible.size >= 5 : count > 250000 || visible.size >= 24) break
       if (!g.mesh) {
-        g.mesh = buildSector(g, survey, material, owners)
+        g.mesh = buildSector(g, survey, material, owners, compact)
         if (!g.mesh) {
           g.empty = true
           continue
@@ -494,7 +515,8 @@ export function frontage(world, geo) {
     }
     // Evict cold sectors first, with an independent bound for sparse suburbs.
     for (const g of cache) {
-      if ((size < 455000 && cache.size <= 56) || visible.has(g)) break
+      if (visible.has(g) || (compact ? size < 65000 && cache.size <= 16 : size < 455000 && cache.size <= 56))
+        break
       cache.delete(g)
       root.remove(g.mesh)
       size -= g.mesh.geometry.attributes.position.count

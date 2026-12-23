@@ -10,12 +10,13 @@ import { enamelLights } from '../src/vehicleLights.js'
 import { addTraffic } from '../src/cars.js'
 
 const bytes = await readFile(new URL('../public/acosta-cars.glb', import.meta.url))
-async function street(cars, parked = []) {
+async function street(cars, parked = [], low = false) {
   const { scene } = await new GLTFLoader().parseAsync(
     bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
     '',
   )
   const w = {
+    low,
     scene: new T.Scene(),
     w: 1280,
     h: 800,
@@ -164,6 +165,40 @@ test('street detail follows quality and zoom while keeping the tracked vehicle a
   assert.ok(medium.material.envMapIntensity < daylight * 0.1)
 })
 
+test('the close-up fleet changes finishes in place and draws only the near side of the reduced glass', async () => {
+  const parked = [{ ...car(22, 0), family: 'Sedan', color: 0xa4143c }]
+  const { w, draw, mesh } = await street([{ ...car(0, 0), braking: true }], parked, true)
+  draw()
+  const body = mesh('Sedan shell')
+  const glass = mesh('Sedan windows')
+  const cabin = mesh('Sedan cabin')
+  const finish = [body.material, glass.material]
+  const positions = body.instanceMatrix.array.slice()
+  assert.equal(cabin.count, 1)
+  assert.equal(body.count, 2)
+  assert.equal(glass.count, 2)
+  assert.equal(glass.material.side, T.FrontSide)
+  for (const part of [body, glass]) {
+    const state = part.geometry.attributes.state
+    assert.equal(state.getX(0), 1)
+    assert.equal(state.getX(1), -1)
+    const shader = { ...T.ShaderLib.lambert, uniforms: {} }
+    part.material.onBeforeCompile(shader)
+    assert.equal(shader.uniforms.carCity.value, w.scene.userData.cityReflection)
+    assert.equal(shader.uniforms.evening, w.scene.userData.windowLight)
+    assert.equal(shader.uniforms.facadeSun, w.scene.userData.facadeSun)
+  }
+  w.low = false
+  draw()
+  assert.ok(body.material.isMeshPhysicalMaterial)
+  assert.equal(glass.material.side, T.DoubleSide)
+  w.low = true
+  draw()
+  assert.equal(body.material, finish[0])
+  assert.equal(glass.material, finish[1])
+  assert.deepEqual(body.instanceMatrix.array, positions)
+})
+
 test('river traffic uses the perspective lens for distance, projected length and visibility', async () => {
   const { w, draw, mesh } = await street([car(0, -100), car(0, -250), car(0, 20), car(0, -520)])
   const lens = new T.PerspectiveCamera(46, 1, 1, 1000)
@@ -178,6 +213,51 @@ test('river traffic uses the perspective lens for distance, projected length and
   draw()
   assert.equal(mesh('Sedan shell').count, 0)
   assert.equal(mesh('Sedan traffic').count, 1)
+})
+
+test('reduced street cars share the city panorama and keep each traffic batch when quality changes', async () => {
+  const families = ['Sedan', 'Sport', 'Utility', 'Pickup']
+  const parked = families.map((family, i) => ({ ...car(i * 10, 0), family, color: 0x07398a }))
+  const { w, draw, mesh } = await street([{ ...car(-10, 0), braking: true }], parked, true)
+  w.scale = 4
+  draw()
+  const batches = families.map((family) => mesh(family + ' traffic'))
+  const compact = batches.map((batch) => batch.geometry)
+  const originals = batches.map((batch) => batch.instanceMatrix.array.slice())
+  assert.equal(batches[0].parent.children.filter((m) => m.visible).length, families.length)
+  assert.equal(batches[0].geometry.attributes.state.getX(0), 1)
+  for (const batch of batches) {
+    const { pane, position, normal, state, paintMask } = batch.geometry.attributes
+    assert.ok(batch.isInstancedMesh)
+    assert.equal(batch.material, batches[0].material)
+    assert.equal(batch.geometry.groups.length, 0)
+    assert.equal(pane.count, position.count)
+    assert.equal(state.getX(batch.count - 1), -1)
+    assert.ok(pane.array.some((value) => value > 200))
+    assert.ok(pane.array.some((value) => value === 0))
+    for (let i = 0; i < position.count; i++) {
+      if (pane.getX(i)) assert.equal(paintMask.getX(i), 0)
+      assert.ok(Math.abs(new T.Vector3().fromBufferAttribute(normal, i).length() - 1) < 0.001)
+    }
+    batch.geometry.computeBoundingBox()
+    assert.equal(batch.geometry.boundingBox.min.y, 0)
+  }
+  const shader = { ...T.ShaderLib.standard, uniforms: {} }
+  batches[0].material.onBeforeCompile(shader)
+  assert.equal(shader.uniforms.carCity.value, w.scene.userData.cityReflection)
+  assert.equal(shader.uniforms.evening, w.scene.userData.windowLight)
+  assert.match(shader.fragmentShader, /textureLod\(carCity/)
+  w.low = false
+  draw()
+  batches.forEach((batch, i) => {
+    assert.ok(compact[i].index.count <= batch.geometry.index.count)
+    assert.equal(batch.geometry.attributes.pane, undefined)
+    assert.equal(batch.geometry.attributes.state, compact[i].attributes.state)
+    assert.deepEqual(batch.instanceMatrix.array, originals[i])
+  })
+  w.low = true
+  draw()
+  batches.forEach((batch, i) => assert.equal(batch.geometry, compact[i]))
 })
 
 test('river detail stays bounded on busy roads, even when reflected', async () => {

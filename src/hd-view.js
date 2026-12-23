@@ -85,8 +85,16 @@ export function detailView(w, geo) {
       compact.prepare()
       if (!wantsDetail(w)) {
         const trainView = w.low && (ride || w.follow === 'river' || (w.follow === 'train' && w.scale >= 4))
-        if (trainView || w.scale >= 5 || ride)
-          await Promise.all([preloadCommuters(true), trainView && compact.preload()])
+        // Direct links should start with the street fleet already assembled.
+        // Normal map navigation can still stream it without blocking play.
+        const street = w.low && (w.scale >= 2.6 || w.follow === 'river')
+        if (street) w.moveTraffic?.(0)
+        await Promise.all([
+          (trainView || w.scale >= 5 || ride) && preloadCommuters(true),
+          trainView && compact.preload(),
+          street && w.cityCarsReady,
+          street && w.scale >= 5 && w.follow !== 'river' && compact.preloadShops(),
+        ])
         return
       }
       const boot = document.getElementById('boot')

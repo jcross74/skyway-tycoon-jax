@@ -22,10 +22,11 @@ export const shops = [
 
 // A shared atlas. Top half is signwriting, bottom half the views into
 // individual shops. Leave margins for mipmaps and view-dependent parallax.
-function shopAtlas() {
+function shopAtlas(compact) {
   const paper = document.createElement('canvas')
-  paper.width = paper.height = 2048
+  paper.width = paper.height = compact ? 1024 : 2048
   const c = paper.getContext('2d')
+  if (compact) c.scale(.5, .5)
   function rect(x, y, w, h, tint) {
     c.fillStyle = tint
     c.fillRect(x, y, w, h)
@@ -150,7 +151,7 @@ function shopAtlas() {
   }
   const atlas = new CanvasTexture(paper)
   atlas.colorSpace = SRGBColorSpace
-  atlas.anisotropy = 4
+  atlas.anisotropy = compact ? 1 : 4
   return atlas
 }
 
@@ -165,8 +166,8 @@ export const sign = 1,
 
 // One opaque draw per district, including the glass. Only the windows
 // sample the city reflection. Their interiors shift behind the frames.
-export function shopMaterial(scene) {
-  const atlas = shopAtlas()
+export function shopMaterial(scene, compact = false) {
+  const atlas = shopAtlas(compact)
   const material = new MeshLambertMaterial({ vertexColors: true })
   material.customProgramCacheKey = () => 'HD shop windows'
   material.onBeforeCompile = (shader) => {

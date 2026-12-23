@@ -1,11 +1,14 @@
-import { BufferGeometry, Color, Float32BufferAttribute, MathUtils } from 'three'
+import { BufferGeometry, Color, Float32BufferAttribute, MathUtils, Uint8BufferAttribute } from 'three'
 
 // One indexed shell and four fixed wheels for traffic beyond the close shots.
 // Use the same dimensions, roof stations and axle offsets as the Blender mesh.
-export function distantCar({ name, length, width, height, axle, radius, track, front, belt, cabin, base }) {
+export function distantCar(dims, compact = false) {
+  const { name, length, width, height, axle, radius, track, front, belt, cabin, base } = dims
   const pickup = name === 'PickupPaint'
-  const tall = pickup || name === 'UtilityPaint'
-  const sunroof = name === 'UtilityPaint' || name === 'SedanPaint'
+  const utility = name === 'UtilityPaint',
+    sport = name === 'SportPaint'
+  const tall = pickup || utility
+  const sunroof = utility || name === 'SedanPaint'
   const [back, rearPost, frontPost, windshield] = cabin
   const tail = front - length
   const positions = [],
@@ -17,6 +20,12 @@ export function distantCar({ name, length, width, height, axle, radius, track, f
     glass = 0x344557,
     paint = 0,
     rim = 0x9ca8b3
+  // Split the screen normals from the side panes at the A and C posts.
+  const screenTint = compact ? 0x254154 : glass,
+    chrome = 0xd5e0e7
+  const led = 0xfff9ee,
+    red = 0xfa1721
+  const pane = []
   const vertices = new Map()
   function index(p, tint) {
     const key = [tint, ...p].join(',')
@@ -26,6 +35,10 @@ export function distantCar({ name, length, width, height, axle, radius, track, f
     positions.push(...p)
     rgb.setHex(tint || 0xffffff).toArray(colors, 3 * i)
     mask.push(tint ? 0 : 1)
+    if (compact) {
+      const level = MathUtils.clamp((p[1] - belt) / (height - belt - 0.08), 0, 1)
+      pane.push(tint === glass || tint === screenTint ? 1 + Math.round(254 * level) : 0)
+    }
     return i
   }
   const same = (a, b) => a === b || (a[0] === b[0] && a[1] === b[1] && a[2] === b[2])
@@ -38,13 +51,16 @@ export function distantCar({ name, length, width, height, axle, radius, track, f
     tri(a, c, d, tint, reverse)
   }
   const arch = radius + (pickup ? 0.084 : tall ? 0.058 : 0.038)
+  // Four arch segments above each wheel free up the triangles used by
+  // the grille, lamp housings and mirrors. Tyres retain all twelve sides.
+  const arcSteps = compact ? 4 : 6
   // Longitudinal cuts meet the returns of both wheel wells. All surfaces
   // use the same cuts, so no seams open up at the belt or windscreen.
   const cuts = new Set([tail, tail + 0.145, back, rearPost, frontPost, windshield, front - 0.16, front])
   const pillar = MathUtils.lerp(rearPost, frontPost, 0.5)
   cuts.add(pillar - 0.058).add(pillar + 0.058)
   for (const end of [-1, 1]) {
-    for (let i = 0; i <= 6; i++) cuts.add(end * axle + arch * Math.cos((i * Math.PI) / 6))
+    for (let i = 0; i <= arcSteps; i++) cuts.add(end * axle + arch * Math.cos((i * Math.PI) / arcSteps))
     cuts.add(end * axle - arch - 0.015).add(end * axle + arch + 0.015)
   }
   const split = (s, k, t) => s[k].map((n, j) => MathUtils.lerp(n, s[k + 1][j], t))
@@ -100,15 +116,18 @@ export function distantCar({ name, length, width, height, axle, radius, track, f
       const sidePane = x > back && x < windshield
       const screen = (x > back && x < rearPost) || (x > frontPost && x < windshield)
       const bed = pickup && x < back
+      // Wrap the lenses across the bevel so the lamps are also visible
+      // from above, where the vertical front and rear faces foreshorten.
+      const corner = compact && i === 1 ? red : compact && i === stations.length - 1 ? 0xffad46 : paint
       const paints = [
         rubber,
         rubber,
         paint,
-        paint,
-        paint,
+        corner,
+        compact && sidePane ? (pickup || sport ? rubber : rim) : paint,
         !sidePane ? paint : Math.abs(x - pillar) < 0.055 ? rubber : glass,
         rubber,
-        bed ? rubber : screen ? glass : paint,
+        bed ? rubber : screen ? screenTint : paint,
       ]
       paints.forEach((tint, k) => {
         if (k === 5 && screen) {
@@ -120,9 +139,44 @@ export function distantCar({ name, length, width, height, axle, radius, track, f
           const u = split(a, 7, 0.35),
             v = split(b, 7, 0.35)
           quad(a[7], b[7], v, u, paint, flip)
-          quad(u, v, b[8], a[8], glass, flip)
+          quad(u, v, b[8], a[8], screenTint, flip)
         } else quad(a[k], b[k], b[k + 1], a[k + 1], tint, flip)
       })
+    }
+    if (compact) {
+      // Outside mirrors sit just behind the base of each windscreen.
+      const x = windshield - 0.244,
+        y = belt + 0.09,
+        w = width / 2
+      const p = (dx, dy, dz) => [x + dx, y + dy, sign * (w + dz)]
+      const a = p(-0.08, -0.1, -0.14),
+        b = p(-0.08, -0.056, 0.186)
+      const c = p(-0.08, 0.064, 0.163),
+        d = p(-0.08, 0.048, -0.07)
+      const e = p(0.092, -0.019, 0.122),
+        f = p(0.077, -0.068, -0.124)
+      quad(a, b, c, d, rim, flip)
+      quad(d, c, e, f, paint, flip)
+      tri(b, e, c, rubber, flip)
+      quad(a, f, e, b, rubber, flip)
+      for (const handle of sport ? [pillar + 0.2] : [back + (pickup ? 0.24 : 0.84), pillar + 0.2]) {
+        const h = belt - 0.113,
+          z = sign * (w + 0.007)
+        quad(
+          [handle, h, z],
+          [handle + 0.19, h, z],
+          [handle + 0.19, h + 0.04, z],
+          [handle, h + 0.04, z],
+          rim,
+          flip,
+        )
+      }
+      if (utility) {
+        const a = [-1.52, height + 0.037, sign * 0.55],
+          b = [0.3, height + 0.037, sign * 0.55]
+        quad([-1.66, height - 0.08, a[2]], [0.42, height - 0.08, b[2]], b, a, rubber, flip)
+        quad(a, b, [0.3, a[1], sign * 0.49], [-1.52, a[1], sign * 0.49], chrome, flip)
+      }
     }
     for (const end of [-1, 1]) {
       const edge = end < 0 ? slices[0] : slices.at(-1)
@@ -130,18 +184,91 @@ export function distantCar({ name, length, width, height, axle, radius, track, f
       const center = [x, edge[3][1] * 0.65, 0]
       const boundary = [[x, base, 0], ...edge]
       for (let k = 1; k < boundary.length; k++) tri(center, boundary[k - 1], boundary[k], paint, sign === end)
-      const face = (left, right, bottom, top, tint) => {
-        const at = (u, y) => [x + 0.012 * end, y, sign * u]
-        quad(at(left, bottom), at(right, bottom), at(right, top), at(left, top), tint, sign === end)
+      const face = (left, right, bottom, top, tint, depth = 0.012, slope = 0, taper = 0) => {
+        const at = (u, y) => [x + depth * end, y, sign * u]
+        quad(
+          at(left, bottom),
+          at(right, bottom + slope),
+          at(right - taper, top + slope),
+          at(left, top),
+          tint,
+          sign === end,
+        )
       }
-      if (end > 0) face(0, width * 0.24, base + 0.18, belt - 0.24, rubber)
-      face(
-        width * 0.24,
-        width * 0.39,
-        belt - (pickup ? 0.55 : 0.31),
-        belt - (pickup ? 0.21 : 0.19),
-        end > 0 ? 0xfff9ee : 0xd81018,
-      )
+      if (!compact) {
+        if (end > 0) face(0, width * 0.24, base + 0.18, belt - 0.24, rubber)
+        face(
+          width * 0.24,
+          width * 0.39,
+          belt - (pickup ? 0.55 : 0.31),
+          belt - (pickup ? 0.21 : 0.19),
+          end > 0 ? 0xfff9ee : 0xd81018,
+        )
+      } else {
+        // Match the fascia and light signatures in showcase-cars.py.
+        const edge = width / 2 - (pickup ? 0.085 : 0.155)
+        if (end > 0) {
+          if (pickup) {
+            face(0, 0.66, 0.5, 1.1, chrome)
+            face(0, 0.62, 0.54, 1.06, rubber, 0.017)
+            face(0.66, edge, 0.56, 1.08, led)
+            face(0.66, edge - 0.048, 0.63, 1.02, 0x517089, 0.017)
+            face(0, edge, 0.793, 0.877, chrome, 0.022)
+            face(0, edge, 0.38, 0.5, rim)
+          } else {
+            const y = utility ? 0.713 : 0.55,
+              slope = sport ? 0.055 : 0.082
+            const inner = sport ? 0.583 : utility ? 0.476 : 0.517
+            face(
+              0,
+              sport ? 0.57 : utility ? 0.66 : 0.55,
+              0.41,
+              y + 0.134,
+              rubber,
+              0.012,
+              0,
+              utility ? 0.24 : 0.084,
+            )
+            face(0, 0.68, base + 0.045, base + 0.17, rubber, 0.012, 0, 0.13)
+            face(inner, edge, y, y + 0.128, 0x31485c, 0.016, slope)
+            face(inner, edge, y + 0.046, y + 0.107, led, 0.021, slope)
+          }
+          for (const y of pickup ? [0.65, 0.95] : [0.48, 0.615]) face(0, 0.43, y, y + 0.021, 0x617182, 0.021)
+        } else {
+          face(0, edge, base + 0.03, base + 0.13, pickup ? chrome : rubber)
+          const plate = pickup ? 0.469 : utility ? 0.589 : 0.387
+          face(0, 0.208, plate - 0.104, plate + 0.104, rubber, 0.017)
+          face(0, 0.171, plate - 0.079, plate + 0.079, 0xb9c5c3, 0.023)
+          if (sport) {
+            face(0, edge, 0.561, 0.867, rubber)
+            for (const u of [0.426, 0.568, 0.71]) face(u, u + 0.085, 0.6, 0.825, red, 0.02)
+          } else if (pickup) {
+            face(0.711, edge, 0.6, 1.23, red)
+            face(0.74, edge - 0.061, 0.817, 0.965, chrome, 0.021)
+            face(0, 0.159, 1.107, 1.207, rubber)
+          } else {
+            const y = utility ? 0.923 : 0.718
+            face(0.334, edge, y, y + 0.126, red, 0.014, 0.041)
+            face(0.432, edge - 0.09, y + 0.024, y + 0.06, rim, 0.021, 0.022)
+          }
+        }
+        const badge =
+          end > 0
+            ? pickup
+              ? 0.826
+              : utility
+                ? 0.81
+                : 0.56
+            : pickup
+              ? 0.899
+              : utility
+                ? 0.852
+                : sport
+                  ? 0.718
+                  : 0.669
+        face(0, pickup ? 0.131 : 0.078, badge - 0.053, badge + 0.053, chrome, 0.027)
+        face(0, pickup ? 0.107 : 0.043, badge - 0.028, badge + 0.028, 0x1b354d, 0.036)
+      }
 
       // A dark annulus keeps the tyre readable even at a few pixels across.
       const ring = (r, z) =>
@@ -157,10 +284,10 @@ export function distantCar({ name, length, width, height, axle, radius, track, f
       const cap = [end * axle, radius, sign * (track + radius * 0.334)]
       for (let i = 0; i < 12; i++) {
         const j = (i + 1) % 12
-        tri(inner[j], inner[i], inside, rubber, flip)
+        if (!compact) tri(inner[j], inner[i], inside, rubber, flip)
         quad(inner[i], inner[j], outer[j], outer[i], rubber, flip)
         quad(outer[i], outer[j], hub[j], hub[i], rubber, flip)
-        tri(hub[i], hub[j], cap, rim, flip)
+        tri(hub[i], hub[j], cap, compact ? (i % 2 ? 0x455261 : chrome) : rim, flip)
       }
     }
   }
@@ -168,6 +295,7 @@ export function distantCar({ name, length, width, height, axle, radius, track, f
   g.setAttribute('position', new Float32BufferAttribute(positions, 3))
   g.setAttribute('color', new Float32BufferAttribute(colors, 3))
   g.setAttribute('paintMask', new Float32BufferAttribute(mask, 1))
+  if (compact) g.setAttribute('pane', new Uint8BufferAttribute(pane, 1, true))
   g.setIndex(indices)
   g.computeVertexNormals()
   return g
