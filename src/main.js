@@ -8,6 +8,8 @@ import './menus.css'
 import './poster.css'
 import './council.css'
 import './journey.css'
+import './first-route.css'
+import { canGuide } from './first-route.js'
 import { career, recognition } from './career.js'
 import { onboard, nextLine, arrivalTitles, stadiumArrival, stadiumView } from './ride.js'
 import { createRideSound } from './ride-sound.js'
@@ -863,6 +865,25 @@ async function start() {
         w.follow = false
         w.home()
         break
+      case 'lesson':
+        u.back.push(u.modal)
+        u.modal = 'lesson'
+        break
+      case 'practice':
+        if (u.modal !== 'lesson' || !canGuide(s,u)) return
+        closeMenus()
+        u.title = false
+        u.briefed = true
+        u.practice = true
+        u.speed = 0
+        setTool()
+        w.follow = false
+        w.home()
+        save()
+        break
+      case 'endPractice':
+        u.practice = false
+        break
       case 'tutorial':
         closeMenus()
         u.title = false
@@ -1133,6 +1154,7 @@ async function start() {
       case 'title':
         save()
         closeMenus()
+        u.practice = false
         u.title = true
         previewNight(false)
         u.speed = 0
@@ -1178,6 +1200,7 @@ async function start() {
         }
         break
       case 'restart': {
+        u.practice = false
         u.briefed = false
         s = newGame()
         pass = career(s)
@@ -1298,6 +1321,7 @@ async function start() {
   w.clock = s.elapsed
   w.rebuild(s)
   function openView() {
+    u.practice = false
     const view = location.hash.slice(1)
     if (replay) leaveReplay()
     else if (!view && !u.title) save()
@@ -1307,6 +1331,16 @@ async function start() {
     if (u.title) u.speed = 0
     if (view === 'everbank-replay') {
       enterReplay()
+      return
+    }
+    if (view === 'how-to-play') {
+      // A shared lesson link should be safe to open over an existing save.
+      u.title = true
+      u.speed = 0
+      u.back = ['help']
+      u.modal = 'lesson'
+      history.replaceState(null, '', location.pathname + location.search)
+      render()
       return
     }
     previewNight(view.startsWith('night/'))

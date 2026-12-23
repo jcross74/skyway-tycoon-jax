@@ -31,6 +31,7 @@ import {
   accessCost,
 } from './game.js'
 import { syncIntroRide } from './introRide.js'
+import { canGuide, filmLength, guideFirstRoute, lessonView, playLesson, routeGuide } from './first-route.js'
 import { connected, letters, letterFor, localLetter, localStop, placeName, requestState } from './letters.js'
 import { advice, fareForecast, upgradeForecast } from './advice.js'
 import { projectForecast } from './project-forecast.js'
@@ -184,6 +185,7 @@ export function setup() {
     </div>
     <div id="panel" class="card" hidden></div>
     <div id="layerpanel" class="card" hidden></div>
+    ${routeGuide()}
     <aside id="stampNotice" role="status" aria-atomic="true" hidden></aside>
     <div id="toast" role="status" hidden></div>
     <div id="credit"><a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a></div>
@@ -1167,19 +1169,22 @@ function mayorBrief(s, u, m) {
   return `${portrait()}
     <div class="body brief${first ? ' opening' : ''}">
       ${office}
-      <h2>${first ? 'Beyond downtown' : 'Your next move'}</h2>
+      <h2>${first ? 'Your first line' : 'Your next move'}</h2>
       ${mayorQuote(voice)}
-      <p>${instruction}</p>
+      ${independent ? '' : `<p>${instruction}</p>`}
       <div class="assignment">${target}${forecast(u.mayorQuote, m)}</div>
       ${goal ? `<p>You have <strong>${money(s.cash).replace('.00M', 'M')}</strong>. Win by serving all six neighborhoods with <strong>15,000 daily riders</strong> at a profit.</p>` : ''}
-      ${action(first ? 'tutorial' : 'briefNext', plan + icon('ArrowRight', 19))}
-      ${independent ? action('explore', 'Choose my own route', false, 'textAction') : action('dismiss', u.back.length ? 'Back to pause menu' : 'Back to my city', false, 'textAction')}
+      ${independent ? `${action('lesson',icon('CirclePlay',22) + 'Show me how to play' + '<span>' + filmLength + ' sec</span>')}
+        <div class="routeChoices">${action('tutorial',plan,false,'textAction')}${action('explore','Explore freely',false,'textAction')}</div>` :
+        action(first ? 'tutorial' : 'briefNext', plan + icon('ArrowRight',19)) +
+        action('dismiss',u.back.length ? 'Back to pause menu' : 'Back to my city',false,'textAction')}
     </div>`
 }
 function dialogBody(s, u, m) {
   if (u.title && !u.modal) return ''
   if (u.modal === 'council') return councilDialog(s, u)
   if (u.modal === 'brief') return mayorBrief(s, u, m)
+  if (u.modal === 'lesson') return lessonView(canGuide(s,u))
   if (u.modal === 'visit') return milestoneVisit(s, u, m)
   if (u.modal === 'menu') {
     return `<div class="pauseArt" aria-hidden="true"><img src="/skyway-title.webp" alt=""></div>
@@ -1215,11 +1220,23 @@ function dialogBody(s, u, m) {
     return (
       title('How to play', 'viaduct', 'dismiss') +
       `<div class="body guide">
+        ${action('lesson', icon('CirclePlay') + 'Watch the walkthrough · ' + filmLength + ' sec')}
         <p>Connect Brooklyn, Riverside, Avondale, Springfield, San Marco and the Stadium District. Carry 15,000 riders a day at a profit to win.</p>
         <h3>Build your first link</h3>
         <p>Open <strong>Build</strong> and pick two stops from the lists, or drag from a station to a <strong>+</strong> on the map.${canPlan ? ' Try linking LaVilla to Brooklyn first.' : ''}</p>
         <p>Drag the <strong>+</strong> on the track to bend the line and watch the price change. Planning is free. Select the gold button with the price to build.</p>
         <p>Elevated tracks follow streets where possible. If a building turns red, move the stop or add a bend to go around it.</p>
+        <h3>Get to know the toolbar</h3>
+        <dl class="toolKey">
+          ${Object.entries({
+            inspect:'Select a stop on the map to see who rides there.',
+            build:'Plan track, adjust bends and check the price.',
+            stations:'Compare demand and find public hearings.',
+            lines:'See which stops each train serves.',
+            trains:'Add a train when riders are left waiting.',
+            money:'Set fares and check your monthly profit.',
+          }).map(([key,copy]) => `<div><dt>${toolIcon(key)}${tools[key]}</dt><dd>${copy}</dd></div>`).join('')}
+        </dl>
         <p>Open <strong>Compare service</strong> to see whether a new line or another train would carry more people. You can check <strong>Finances</strong> and return to your route without losing your edits.</p>
         <h3>Neighborhood hearings</h3>
         <p>Choose All public hearings under Stations. Compare two requests and back one. Your choice becomes final when the stop opens, or right away if it’s open. The council checks service at 7 PM on the listed days. Most grants pay after a week. Game-day grants depend on the next Jaguars home game.</p>
@@ -1336,6 +1353,7 @@ export function renderUI(s, u, m) {
     ${u.demand ? '<p>Orange areas have potential riders. Red shows the busiest sites.</p>' : ''}
     ${action('tilt', u.top ? '3D view' : 'Overhead view', false, 'soft')}</div>`
   const dialog = el('dialog')
+  guideFirstRoute(s,u)
   const body = dialogBody(s, u, m)
   if (body) {
     if (dialog._html !== body) {
@@ -1344,9 +1362,10 @@ export function renderUI(s, u, m) {
       const key = document.activeElement?.dataset.action
       const scroll = dialog.querySelector('.body')?.scrollTop || 0
       dialog.dataset.kind = u.modal || 'end'
-      dialog.stopPortrait?.()
+      dialog.stopMedia?.()
       dialog.innerHTML = body
-      dialog.stopPortrait = u.modal === 'council' ? speakAtHearing(dialog, u) : animatePortrait(dialog, u)
+      dialog.stopMedia = u.modal === 'lesson' ? playLesson(dialog,u) :
+        u.modal === 'council' ? speakAtHearing(dialog, u) : animatePortrait(dialog, u)
       dialog.querySelector('h2').id = 'dialogTitle'
       dialog._html = body
       if (!dialog.open) dialog.showModal()
@@ -1360,8 +1379,8 @@ export function renderUI(s, u, m) {
       if (same) dialog.querySelector('.body').scrollTop = scroll
     }
   } else if (dialog.open) {
-    dialog.stopPortrait?.()
-    dialog.stopPortrait = null
+    dialog.stopMedia?.()
+    dialog.stopMedia = null
     dialog.close()
     dialog.replaceChildren()
     dialog._html = null

@@ -109,7 +109,11 @@ async function exercise(compat) {
     assert.equal(edge.via.length, 1)
     assert.ok(edge.alignment.length > edge.via.length)
     assert.equal(built.cash, original.cash - edge.price)
-    assert.ok(revised.includes('$' + (edge.price / 1e6).toFixed(2) + 'M'))
+    // A bend can change the quote by $5,000. Compare the actual amount
+    // shown to the player, including any third decimal in a million.
+    const paid = revised.match(/\$([\d.]+)M/)
+    assert.ok(paid, revised)
+    assert.equal(Math.round(Number(paid[1]) * 1e6), edge.price, revised)
 
     await page.reload()
     await ready()

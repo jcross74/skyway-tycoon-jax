@@ -35,7 +35,9 @@ The title screen plays a twelve-second trip across the St. Johns River. You can 
 
 ## Your first extension
 
-Mayor Evelyn Brooks explains how a Brooklyn stop could serve morning commuters in both directions. Choose **Review LaVilla → Brooklyn** for an editable proposal or **Choose my own route** to start on the map. The city stays paused. Check the change in riders, monthly profit and cash after opening. You only pay when you select **Build for** and the price.
+In Mayor Evelyn Brooks’s opening briefing, choose **Show me how to play** for a [40-second walkthrough](http://127.0.0.1:5173/#how-to-play). Select **Try it** at any time to follow the highlights in your city. You’ll choose **Build**, set **From** to LaVilla and **To** to Brooklyn, check the price and start service. The city starts paused. Planning is free until you select the gold button with the price.
+
+For a head start, choose **Review LaVilla → Brooklyn** to open an editable proposal. **Explore freely** takes you straight to the map. The title and pause menus both have **How to play**, where you can replay the video and check what each tool does.
 
 You can check **Finances** or buy a train while planning. Select **Back to Brooklyn route** to return with your bends and undo history intact. The figures update to reflect any purchases or fare changes. The draft stays in this tab until you clear it, leave the editor for the map, start another route or reload. Completed construction saves with your city when browser storage is available.
 
@@ -164,6 +166,8 @@ Each elevated link carries two guideways. The price covers the pair. Each coach 
 
 The game adds the blue finish, wraparound glass, headlights and fleet numbers to the Blender model when it loads. [Jacksonville’s skyline and Main Street Bridge](src/train-livery.js) extend onto the sliding doors.
 
+Street markings follow the mapped paths at the current screen resolution. When ordinary streets shrink to about a pixel across, the regional map uses a simplified road layer. For a repeatable morning traffic comparison, run `GAME=1 ROUNDS=3 SHOTS=/tmp/roads node scripts/road-bench.mjs` with the dev server running. The benchmark measures the 3D simulation without the interface or audio.
+
 [Google Maps](https://www.google.com/maps/@30.3208,-81.6607,14z) informed the geographic review. Streets, shorelines and buildings come from OpenStreetMap. See [map data and license](GEODATA.md). Existing guideways use the [Northbank](https://www.openstreetmap.org/relation/8764537) and [Southbank](https://www.openstreetmap.org/relation/8764536) route geometry, simplified for play. Most heights are estimated. Architecture, trains and boats are original stylized models.
 
 The waterfront shows the [Four Seasons hotel and private residences](https://www.jacksonvilleprivateresidences.com/) and marina as completed, beside the [Jaguars’ business headquarters at One Tower Court](https://www.jaguars.com/news/k000589-jaguars-cut-ribbon-on-new-business-headquarters-at-one-tower-court). Placement follows the [city’s Shipyards plans](https://dia.jacksonville.gov/cms/getattachment/9940d340-eb78-4c67-a906-a063843760c2/20230511_DDRB-AGENDA-PACKET#page=169). The stadium is depicted in its open-air configuration.
@@ -208,6 +212,7 @@ With Google Chrome installed, run the browser checks in a second terminal. Each 
 node tests/interface.mjs
 node tests/poster-ui.mjs
 node tests/first-day.mjs
+node tests/first-route.mjs
 GAME_URL=http://127.0.0.1:4173/ node tests/play.mjs
 GAME_URL='http://127.0.0.1:4173/?compat' node tests/play.mjs
 GAME_URL=http://127.0.0.1:4173/ node tests/track-drag.mjs

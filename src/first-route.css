@@ -1,0 +1,267 @@
+#dialog .opening [data-action=lesson] {
+  justify-content: flex-start;
+  gap: 10px;
+}
+#dialog .opening [data-action=lesson] span {
+  margin-left: auto;
+  border-left: 1px solid #10324a55;
+  padding-left: 12px;
+  font: 700 17px var(--sign);
+  white-space: nowrap;
+}
+#dialog .routeChoices {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+#dialog .routeChoices .textAction {
+  margin: 0;
+  padding: 6px 0;
+  font-size: clamp(13px,1.1vw,15px);
+  color: var(--teal);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#dialog .routeChoices .textAction + button {
+  text-align: right;
+}
+#dialog[data-kind=lesson] {
+  width: min(96vw, 920px, max(570px, (96dvh - 234px) * 1.6));
+  max-height: 96dvh;
+}
+#dialog .lesson {
+  display: flex;
+  gap: 0;
+  padding: 0;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+.filmTitle, .filmBar, .filmFoot {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.filmTitle {
+  gap: 15px;
+  padding: 3px 6px 3px 18px;
+  background: var(--ink);
+  color: var(--paper);
+}
+#dialog .filmTitle h2 {
+  font: 400 23px var(--display);
+  margin: 0;
+  color: var(--paper);
+}
+.filmTitle span {
+  font: 700 18px var(--sign);
+  color: var(--gold);
+}
+.filmTitle button {
+  margin-left: auto;
+}
+.lesson video {
+  flex: none;
+  width: 100%;
+  aspect-ratio: 8 / 5;
+  object-fit: contain;
+  background: var(--ink);
+  cursor: pointer;
+}
+.filmBar {
+  padding-inline: 6px;
+  background: var(--ink);
+  color: var(--paper);
+}
+.filmBar button, .filmTitle button, #firstRoute button {
+  display: grid;
+  place-items: center;
+  color: inherit;
+  width: 42px;
+  height: 44px;
+  flex: none;
+}
+.filmBar button:enabled:hover, .filmTitle button:hover {
+  color: var(--gold);
+}
+.filmBar input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  accent-color: var(--gold);
+}
+.filmBar output {
+  padding-inline: 10px;
+  font: 700 15px var(--sign);
+  font-variant-numeric: tabular-nums;
+}
+.filmBar .playing svg:first-child, .filmBar button:not(.playing) svg + svg {
+  display: none;
+}
+.filmFoot {
+  gap: 18px;
+  padding: 15px 20px;
+}
+.filmCue {
+  flex: 1;
+  min-height: 98px;
+}
+#dialog .filmCue h3 {
+  margin: 0 0 5px;
+  color: var(--teal);
+  font: 400 19px/1.2 var(--display);
+  white-space: pre;
+}
+#dialog .filmCue p {
+  margin: 0;
+  font: 700 16px/1.36 'Nunito Sans Variable', sans-serif;
+}
+#dialog .filmFoot button {
+  flex: none;
+  min-width: 124px;
+  min-height: 46px;
+  justify-content: center;
+}
+#firstRoute {
+  position: fixed;
+  z-index: 5;
+  top: calc(var(--header-height) + 14px);
+  right: 66px;
+  width: min(330px, calc(100vw - 428px));
+  display: flex;
+  align-items: flex-start;
+  background: var(--stock), var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  border-left: 5px solid var(--gold);
+  pointer-events: none;
+}
+#firstRoute div {
+  flex: 1;
+  padding: 10px 0 12px 13px;
+}
+#firstRoute strong {
+  display: block;
+  white-space: pre;
+  color: var(--teal);
+  font: 400 16px var(--display);
+}
+#firstRoute p {
+  margin: 3px 0 0;
+  font: 750 15px/1.3 'Nunito Sans Variable', sans-serif;
+}
+#firstRoute button {
+  pointer-events: auto;
+}
+#firstRoute[data-step="1"] {
+  left: max(var(--margin), calc(var(--control-x) - 165px));
+  top: auto;
+  bottom: calc(var(--tray) + var(--dock-bottom) + 25px);
+}
+#firstRoute[data-step="1"]::after {
+  content: '';
+  position: absolute;
+  left: clamp(18px, calc(var(--control-x) - var(--margin) - 15px), 150px);
+  top: 100%;
+  border: 10px solid transparent;
+  border-top-color: var(--gold);
+}
+@media (min-width: 721px) {
+  #firstRoute:is([data-step="2"],[data-step="3"],[data-step="4"]) {
+    left: calc(var(--margin) + 346px);
+    top: clamp(calc(var(--header-height) + 6px), calc(var(--control-y) - 42px), calc(100dvh - var(--tray) - 124px));
+  }
+  #firstRoute:is([data-step="2"],[data-step="3"],[data-step="4"])::before {
+    content: '';
+    position: absolute;
+    right: 100%;
+    top: 32px;
+    border: 10px solid transparent;
+    border-right-color: var(--gold);
+  }
+}
+.toolKey {
+  margin: 0;
+}
+.toolKey > div {
+  display: grid;
+  grid-template-columns: 103px 1fr;
+  padding-block: 9px;
+  border-top: 1px dashed var(--rule);
+}
+.toolKey dd {
+  margin: 0;
+  font-size: 14px;
+}
+.toolKey dt {
+  color: var(--teal);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font: 700 17px var(--sign);
+}
+.toolKey svg {
+  width: 20px;
+}
+#hud #panel .body .routeFocus[data-action=confirm] {
+  outline: 2px dashed var(--ink);
+  outline-offset: -5px;
+}
+#hud .routeFocus {
+  outline: 3px solid var(--gold);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 5px var(--ink);
+}
+#hud header .routeFocus, #hud #tools .routeFocus {
+  outline-offset: -4px;
+  box-shadow: none;
+  color: var(--ink);
+  background: #ffebba;
+}
+@media (max-width: 720px) {
+  #firstRoute {
+    width: min(320px, calc(100vw - 65px));
+    left: 8px;
+    right: auto;
+    top: calc(var(--header-height) + 9px);
+  }
+  #firstRoute div { padding: 8px 0 8px 10px; }
+  #firstRoute p { font-size: 14px; }
+}
+@media (max-width: 1200px) {
+  #firstRoute[data-step="1"] {
+    bottom: calc(var(--tray) + var(--dock-bottom) + 65px);
+  }
+}
+@media (max-height: 560px) and (max-width: 720px) and (min-width: 525px) {
+  #firstRoute:not([data-step="1"]) {
+    left: 348px;
+    width: min(280px, calc(100vw - 356px));
+  }
+}
+@media (max-height: 560px) and (max-width: 524px) {
+  #hud:has(#firstRoute:not([hidden])) #panel {
+    top: calc(var(--header-height) + 96px);
+    max-height: calc(100dvh - var(--header-height) - var(--tray) - 100px);
+  }
+  #firstRoute { width: calc(100vw - 16px); }
+  #firstRoute strong { display: none; }
+}
+@media (max-width: 595px) {
+  #dialog .opening [data-action=lesson] { padding-inline: 10px; font-size: 15px; gap: 6px; }
+  .filmTitle span { display: none; }
+  .filmFoot { flex-direction: column; align-items: stretch; padding: 14px; gap: 10px; }
+  .filmCue { min-height: 118px; }
+  .filmBar { padding-inline: 0; }
+  .filmBar output { padding-inline: 5px; }
+}
+@media (max-height: 550px) and (min-width: 596px) {
+  #dialog[data-kind=lesson] { width: min(96vw, calc(150dvh + 164px)); }
+  #dialog .lesson { display: grid; grid-template-columns: 1fr 218px; grid-template-rows: auto 1fr auto; }
+  .filmTitle { grid-column: span 2; }
+  .filmFoot { grid-column: 2; grid-row: 2 / span 2; padding: 10px; flex-direction: column; gap: 6px; }
+  #dialog .filmCue p { font-size: 14px; }
+  #dialog .filmCue h3 { font-size: 15px; }
+  #dialog .lesson video { max-height: calc(96dvh - 94px); }
+  #dialog .routeChoices { grid-column: 1 / -1; }
+}
