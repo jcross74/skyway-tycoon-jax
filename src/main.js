@@ -9,6 +9,10 @@ import './poster.css'
 import './council.css'
 import './journey.css'
 import './first-route.css'
+import './showcase.css'
+import './hd-city.css'
+import { detailView } from './hd-view.js'
+import { syncIntroRide } from './introRide.js'
 import { canGuide } from './first-route.js'
 import { career, recognition } from './career.js'
 import { onboard, nextLine, arrivalTitles, stadiumArrival, stadiumView } from './ride.js'
@@ -21,6 +25,7 @@ import { hearings, choicesFor, preferredChoice, downtown, south, requestFor, sig
 import { loadFleet } from './models.js'
 import { loadScoreboard, stadiumOverview, updateScoreboards } from './scoreboard.js'
 import { loadSignArt } from './sign-art.js'
+import { westReplay } from './west-replay.js'
 import { everbankReplay } from './everbank-replay.js'
 import { installLighting, updateLighting } from './lighting.js'
 import { addKismet, updateKismet, kismetPose } from './kismet.js'
@@ -87,13 +92,14 @@ const u = {
   storage: true,
   reduce: matchMedia('(prefers-reduced-motion: reduce)').matches,
   low: false,
+  stadium2028: true,
   labels: true,
   routes: true,
   demand: false,
 }
-let s = loadSession(u) ?? newGame(), replay
+let s = loadSession(u) ?? newGame(), replay, crossingRide
 function save() {
-  if (replay) return
+  if (replay || crossingRide) return
   const wasSaving = u.storage
   saveSession(s, u)
   if (wasSaving && !u.storage)
@@ -139,6 +145,7 @@ async function start() {
   if (!location.search.includes('compat') && document.createElement('canvas').getContext('webgl2')) {
     try {
       w = new World(canvas, geo, u.low)
+      w.detail = detailView(w, geo)
     } catch (error) {
       console.warn('Using the compatible renderer', error)
       const fresh = canvas.cloneNode(false)
@@ -150,6 +157,7 @@ async function start() {
   w.planner = cityPlanner(geo, s, w.isWater)
   u.fallback = !!w.fallback
   w.reduce = u.reduce
+  w.stadium2028 = u.stadium2028
   if (w.fallback) {
     document.body.classList.add('compat')
     const compass = document.querySelector('[data-action=north]')
@@ -201,14 +209,65 @@ async function start() {
     intercom?.dispose()
     cabin?.dispose()
   }
-  function enterReplay() {
+  // Load the richer river scene only when a player asks to ride. The
+  // planner keeps its own scene, train clock and any unfinished route.
+  function enterCrossing() {
+    if (w.fallback) {
+      toast('The Acosta ride needs WebGL 2. The city map is still available.')
+      return
+    }
     resetAudio()
-    replay = everbankReplay(w, geo, {
+    syncIntroRide(false, true)
+    const dialog = document.createElement('dialog')
+    dialog.id = 'crossing'
+    dialog.setAttribute('aria-label', 'San Marco to Central via the Acosta Bridge')
+    dialog.innerHTML = `<div role="status">Boarding at San Marco…</div>
+      <button class="endCrossing" aria-label="Exit ride">Exit ride <span aria-hidden="true">×</span></button>`
+    document.body.append(dialog)
+    dialog.append(document.getElementById('credit'))
+    dialog.showModal()
+    function close() {
+      crossingRide?.close?.()
+      crossingRide = null
+      document.getElementById('hud').append(document.getElementById('credit'))
+      dialog.close()
+      dialog.remove()
+      inkDirty = w.dirty = true
+      if (location.hash === '#acosta' || location.hash === '#landmarks') history.replaceState(null, '', location.pathname + location.search)
+      map.resize()
+      render()
+    }
+    dialog.querySelector('button').onclick = close
+    dialog.oncancel = e => { e.preventDefault(); close() }
+    dialog.onkeydown = e => e.stopPropagation()
+    crossingRide = { closeDialog: close }
+    const soundContext = enable => {
+      if (enable) play([])
+      return audio
+    }
+    import('./showcase.js')
+      .then(module => module.makeCrossing(w, geo, u, dialog, soundContext))
+      .then(ride => {
+        if (dialog.open && ride) crossingRide = { ...ride, closeDialog: close }
+      })
+      .catch(error => {
+        console.error(error)
+        if (dialog.open) dialog.querySelector('[role="status"]').textContent =
+          'The ride could not load. Exit and try again.'
+      })
+  }
+  const replays = ['everbank-replay', 'bay-street', 'stadium-2028', 'riverside']
+  function enterReplay(view) {
+    const create = view === 'riverside' ? westReplay : everbankReplay
+    resetAudio()
+    replay = create(w, geo, {
+      full: view !== 'everbank-replay' && !w.fallback,
+      preview: view === 'stadium-2028' && !w.fallback,
       start: () => play([]),
       resetAudio,
       exit: () => {
         leaveReplay()
-        if (location.hash === '#everbank-replay') {
+        if (replays.includes(location.hash.slice(1))) {
           history.replaceState(null, '', location.pathname + location.search + (u.saved ? '#city' : ''))
           u.title = !u.saved
           openView()
@@ -680,8 +739,12 @@ async function start() {
     u.back = []
   }
   function send(command) {
-    if (u.preview || replay) return
+    if (u.preview || replay || crossingRide) return
     const [cmd, id] = command.split(':')
+    if (w.streetLens && ['left', 'right', 'north', 'tilt', 'layers'].includes(cmd)) {
+      w.perspective[w.follow] = false
+      w.dirty = true
+    }
     if (w.follow === 'river' && ['left', 'right', 'north', 'tilt', 'layers'].includes(cmd)) {
       w.follow = false
       w.dirty = true
@@ -910,14 +973,30 @@ async function start() {
         visit(step ? sights[index] : sights.find((sight) => sight.id === id) || sights[0])
         break
       }
+      case 'lens':
+        if (w.perspective && Object.hasOwn(w.perspective, w.follow)) {
+          w.perspective[w.follow] = !w.perspective[w.follow]
+          w.dirty = true
+        }
+        break
       case 'boat':
       case 'traffic':
       case 'bridge':
       case 'gameday':
         tour(cmd)
         break
+      case 'acosta':
+        enterCrossing()
+        return
+      case 'futureVenue':
+        enterReplay('stadium-2028')
+        return
+      case 'westRide':
+        enterReplay('riverside')
+        return
+      case 'bayRide':
       case 'everbankReplay':
-        enterReplay()
+        enterReplay(cmd === 'bayRide' ? 'bay-street' : 'everbank-replay')
         return
       case 'board': {
         // A cut keeps the PA and train moving together for the whole chant.
@@ -1129,11 +1208,17 @@ async function start() {
       case 'voice':
       case 'residentVoice':
       case 'reduce':
+      case 'stadium2028':
       case 'low':
       case 'labels':
       case 'routes':
       case 'demand':
         u[cmd] = !u[cmd]
+        if (cmd === 'stadium2028') {
+          w.stadium2028 = u.stadium2028
+          w.dirty = true
+          w.renderer.shadowMap.needsUpdate = true
+        }
         if (cmd === 'sound') play([660, 880])
         // The intercom can be the only audio the player has enabled.
         if (cmd === 'intercom' && u.intercom && !u.sound) play([])
@@ -1274,6 +1359,7 @@ async function start() {
   })
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
+      crossingRide?.pause?.()
       replay?.pause()
       intercom?.pause()
       cabin?.dispose()
@@ -1282,6 +1368,7 @@ async function start() {
   })
   window.addEventListener('pagehide', save)
   window.addEventListener('resize', () => {
+    if (crossingRide) return crossingRide.resize?.()
     w.resize()
     if (replay) {
       map.resize()
@@ -1324,15 +1411,28 @@ async function start() {
   w.rebuild(s)
   function openView() {
     u.practice = false
-    const view = location.hash.slice(1)
+    let view = location.hash.slice(1)
+    if (view === 'riverside' && w.fallback) {
+      view = 'city'
+      history.replaceState(null, '', location.pathname + location.search + '#city')
+      toast('The Avondale ride needs WebGL 2. The city map is still available.')
+    }
+    if (crossingRide) crossingRide.closeDialog()
     if (replay) leaveReplay()
     else if (!view && !u.title) save()
     briefing.stop()
     closeMenus()
     u.title = !view
     if (u.title) u.speed = 0
-    if (view === 'everbank-replay') {
-      enterReplay()
+    if (view === 'acosta' || view === 'landmarks') {
+      u.title = true
+      u.speed = 0
+      render()
+      enterCrossing()
+      return
+    }
+    if (replays.includes(view)) {
+      enterReplay(view)
       return
     }
     if (view === 'how-to-play') {
@@ -1346,7 +1446,13 @@ async function start() {
       return
     }
     previewNight(view.startsWith('night/'))
-    if (view.startsWith('night/'))
+    if (view === 'night/river') crossing()
+    else if (view === 'perspective' || view === 'night/perspective') {
+      if (w.perspective) w.perspective.train = true
+      ride(true)
+    }
+    else if (view === 'night/traffic' || view === 'night/boat') tour(view.slice(6), true)
+    else if (view.startsWith('night/'))
       visit(
         sights.find((sight) => sight.id === view.slice(6)) || sights.find((sight) => sight.id === 'csx'),
         true,
@@ -1386,11 +1492,17 @@ async function start() {
   }
   window.addEventListener('hashchange', openView)
   openView()
+  if (!u.title && !replay) await w.detail?.preload()
   let prev = performance.now(),
     lastDraw = -100
   function frame(now) {
     const dt = Math.min(0.12, (now - prev) / 1000)
     prev = now
+    if (crossingRide) {
+      crossingRide.draw?.(dt)
+      requestAnimationFrame(frame)
+      return
+    }
     if (replay) {
       const running = replay.update(dt)
       updateRide(now, running ? 1 : 0)

@@ -1,5 +1,8 @@
-import { BufferGeometry, Color, Float32BufferAttribute, Points, ShaderMaterial } from 'three'
+import {
+  BufferGeometry, Float32BufferAttribute, Points, ShaderMaterial, SRGBColorSpace, TextureLoader, Vector4,
+} from 'three'
 import { kickoff, finalWhistle } from './game.js'
+import { fanJerseys } from './riders.js'
 
 // These coordinates and aisle centres are also used by the stadium model.
 export function seatRing(offset) {
@@ -21,15 +24,13 @@ export function occupancy(gameDay, minutes) {
   return 0.94 * Math.max(0, Math.min(1, entry, 1 - exit)) ** 1.2
 }
 
-const shirts = [0x07535c, 0x0a898a, 0x009b91, 0x143146, 0x102a34, 0xfce6bf, 0xfff8e1, 0x42c1b8, 0xecac38]
-const heads = [0x6a3b2a, 0xbb734a, 0xf4bb80, 0xffd8a2, 0x183646]
+const portraits = '/commuters/stands.webp'
 
 // Seatmates arrive in small groups. Sort only once so the draw range can
 // grow with the service clock without reseating anyone already in the bowl.
 export function spectatorLayout() {
   let seed = 827
   const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
-  const pick = colors => colors[Math.floor(random() * colors.length)]
   const seats = []
   function row(x, y, z, dx, dz, aisles) {
     const length = Math.hypot(dx, dz)
@@ -43,7 +44,7 @@ export function spectatorLayout() {
       if (!group || i % 3 === 0) group = random()
       seats.push({
         x: x + u * dx, y: y + 0.78 + random() * 0.15, z: z + u * dz,
-        shirt: pick(shirts), head: pick(heads), arrival: group + random() * 0.035,
+        column: Math.floor(random() * fanJerseys.length), arrival: group + random() * 0.035,
       })
     }
   }
@@ -65,54 +66,59 @@ export function spectatorLayout() {
   return seats.sort((a, b) => a.arrival - b.arrival)
 }
 
-// One depth-tested point per supporter. The shirt, cap and raised hands
-// share a single draw call, including when both end-zone boards are lit.
-function stands(center, angle) {
+// All views use the same cutouts of the rigged fans. The atlas has one
+// column per jersey and three rows from resting to cheering.
+function stands(w, center, angle) {
   const geometry = new BufferGeometry()
   const seats = spectatorLayout()
-  const tint = new Color()
-  for (const part of ['position', 'shirt', 'head'])
-    geometry.setAttribute(part, new Float32BufferAttribute(seats.length * 3, 3))
-  const { position, shirt, head } = geometry.attributes
+  geometry.setAttribute('position', new Float32BufferAttribute(seats.length * 3, 3))
+  geometry.setAttribute('column', new Float32BufferAttribute(seats.length, 1))
+  const { position, column } = geometry.attributes
   seats.forEach((seat, i) => {
     position.setXYZ(i, seat.x, seat.y, seat.z)
-    tint.setHex(seat.shirt).toArray(shirt.array, 3 * i)
-    tint.setHex(seat.head).toArray(head.array, 3 * i)
+    column.setX(i, seat.column)
   })
+  const atlas = new TextureLoader().load(portraits, () => { w.dirty = true })
+  atlas.colorSpace = SRGBColorSpace
+  atlas.flipY = false
+  atlas.premultiplyAlpha = true
   const material = new ShaderMaterial({
-    uniforms: { diameter: { value: 1 }, cheer: { value: 0 } },
+    uniforms: { diameter: { value: 1 }, cheer: { value: 0 }, atlas: { value: atlas } },
     vertexShader: `
-      attribute vec3 shirt, head;
+      attribute float column;
       uniform float diameter, cheer;
-      varying vec3 jersey, skin;
-      varying float hands;
+      varying vec2 cell;
+      varying float mip;
       void main() {
-        jersey = shirt;
-        skin = head;
-        hands = smoothstep(0.0, 1.0, cheer * 1.4 + 0.2 * sin(position.x * 3.0 + position.z) - 0.2);
+        float hands = smoothstep(0.0, 1.0, cheer * 1.4 + 0.2 * sin(position.x * 3.0 + position.z) - 0.2);
+        cell = vec2(column, floor(2.0 * hands + 0.5));
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        gl_PointSize = diameter;
+        gl_PointSize = diameter / gl_Position.w;
+        // Stop at 8 x 10 texels per fan. Smaller mip levels blend
+        // neighbouring jerseys and erase the cutout at map scale.
+        mip = clamp(log2(160.0 / gl_PointSize), 0.0, 4.0);
       }`,
     fragmentShader: `
-      varying vec3 jersey, skin;
-      varying float hands;
+      uniform sampler2D atlas;
+      varying vec2 cell;
+      varying float mip;
       void main() {
-        vec2 p = vec2(abs(gl_PointCoord.x - 0.5), 1.0 - gl_PointCoord.y);
-        float shoulder = 0.54 + 0.16 * hands;
-        vec3 ink;
-        if (length(p - vec2(0.0, shoulder + 0.084)) < 0.10) {
-          ink = p.y > shoulder + 0.13 ? jersey * 0.65 : skin;
-        } else if (p.x < 0.17 && p.y < shoulder && p.y > 0.14) {
-          ink = jersey * (0.55 + p.y);
-        } else if (abs(p.x - 0.18 - (p.y - shoulder) * 0.34) < 0.042 &&
-                   p.y > shoulder - 0.08 && p.y < shoulder + 0.28 * hands) {
-          ink = skin;
-        } else discard;
-        gl_FragColor = vec4(ink, 1.0);
+        // Fit 128 x 160 portraits inside the square point.
+        vec2 uv = vec2(1.25 * gl_PointCoord.x - 0.125, gl_PointCoord.y);
+        vec4 fan = textureLod(atlas, (cell + uv) / vec2(${fanJerseys.length}.0, 3.0), mip);
+        if (uv.x < 0.0 || uv.x > 1.0 || fan.a < 0.35) discard;
+        gl_FragColor = vec4(fan.rgb / fan.a, 1.0);
         #include <colorspace_fragment>
       }`,
   })
   const crowd = new Points(geometry, material)
+  // The scoreboard cutaway has its own zoom, and HD may downsample
+  // the viewport. Keep the point 2.1 m tall in the active camera.
+  const viewport = new Vector4()
+  crowd.onBeforeRender = (renderer, scene, camera) => {
+    const height = renderer.getCurrentViewport(viewport).w
+    material.uniforms.diameter.value = 2.1 * camera.projectionMatrix.elements[5] * height / 2
+  }
   crowd.name = 'EverBank supporters'
   crowd.position.set(center.x, 0, center.z)
   crowd.rotation.y = -angle
@@ -121,9 +127,14 @@ function stands(center, angle) {
 
 export function updateSeats(w, gameDay, cue, center, angle) {
   const fill = occupancy(gameDay, w.minutes)
+  const cheer = fill && !w.reduce && cue
+    ? Math.max(0, Math.min(1, cue.elapsed / 0.5, (cue.duration - cue.elapsed) / 0.65))
+    : 0
   if (w.fallback) {
-    if ((w.seatFill || 0) !== fill) w.dirty = true
+    const row = Math.round(cheer * 2)
+    if ((w.seatFill || 0) !== fill || (w.seatRow || 0) !== row) w.dirty = true
     w.seatFill = fill
+    w.seatRow = row
     return
   }
   const display = w.scene?.userData.scoreboards
@@ -136,19 +147,18 @@ export function updateSeats(w, gameDay, cue, center, angle) {
     return
   }
   if (!display.crowd) {
-    display.crowd = stands(center, angle)
+    display.crowd = stands(w, center, angle)
     w.scene.add(display.crowd)
   }
   const { crowd } = display
   const { geometry, material } = crowd
   const count = Math.round(geometry.attributes.position.count * fill)
-  const cheer = !w.reduce && cue
-    ? Math.max(0, Math.min(1, cue.elapsed / 0.5, (cue.duration - cue.elapsed) / 0.65))
-    : 0
-  if (!crowd.visible || count !== geometry.drawRange.count || cheer !== material.uniforms.cheer.value) w.dirty = true
-  crowd.visible = true
+  // An unloaded or missing sheet leaves the seating visible and avoids
+  // submitting points with an incomplete texture on every paused frame.
+  const ready = !!material.uniforms.atlas.value.image
+  if (crowd.visible !== ready || count !== geometry.drawRange.count || cheer !== material.uniforms.cheer.value) w.dirty = true
+  crowd.visible = ready
   geometry.setDrawRange(0, count)
-  material.uniforms.diameter.value = 2.1 * w.scale * w.renderer.getPixelRatio()
   material.uniforms.cheer.value = cheer
 }
 
@@ -166,30 +176,40 @@ function fixedStands(w, angle) {
     const at = Math.abs(x + sin * south)
     const height = y + south * w.st / w.ct
     return at > 56 || height > 52 || (height < 27 && Math.abs(at - 16 * Math.round(at / 16)) > 1.8)
-  }).map(({ x, y, z, shirt, head }) => ({
-    x: cos * x - sin * z,
-    y: (sin * x + cos * z) * w.st - y * w.ct,
-    shirt: '#' + shirt.toString(16).padStart(6, '0'),
-    head: '#' + head.toString(16).padStart(6, '0'),
+  }).map(({ x, y, z, column }) => ({
+    x: Math.round(5 * (cos * x - sin * z)) + 750 - 4,
+    y: Math.round(5 * ((sin * x + cos * z) * w.st - y * w.ct)) + 525 - 5,
+    column,
   }))
   const tile = document.createElement('canvas')
   tile.width = 1500
   tile.height = 850
   const paint = tile.getContext('2d')
-  paint.setTransform(5, 0, 0, 5, 750, 525)
-  let count = 0
-  return fill => {
+  // Resample once for the 5 px/m city tile. Between arrivals only the
+  // new seats need painting, even when the camera pans or zooms.
+  const sheet = document.createElement('canvas')
+  sheet.width = fanJerseys.length * 8
+  sheet.height = 30
+  const image = new Image()
+  let ready = false, count = 0, row = 0
+  image.onload = () => {
+    const ctx = sheet.getContext('2d')
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(image, 0, 0, sheet.width, sheet.height)
+    ready = w.dirty = true
+  }
+  image.src = portraits
+  return (fill, pose) => {
+    if (!ready) return null
     const next = Math.round(seats.length * fill)
-    if (next < count) {
-      paint.clearRect(-150, -105, 300, 170)
+    if (next < count || row !== pose) {
+      paint.clearRect(0, 0, tile.width, tile.height)
       count = 0
+      row = pose
     }
     for (; count < next; count++) {
       const s = seats[count]
-      paint.fillStyle = s.shirt
-      paint.fillRect(s.x - 0.36, s.y - 0.11, 0.72, 0.76)
-      paint.fillStyle = s.head
-      paint.fillRect(s.x - 0.19, s.y - 0.46, 0.38, 0.37)
+      paint.drawImage(sheet, s.column * 8, row * 10, 8, 10, s.x, s.y, 8, 10)
     }
     return tile
   }
@@ -201,5 +221,6 @@ export function paintSeats(ctx, w, center, angle) {
   const k = w.scale
   if (x < -150 * k || x > w.w + 150 * k || y < -65 * k || y > w.h + 105 * k) return
   const draw = w.fixedStands ??= fixedStands(w, w.rotation + angle)
-  ctx.drawImage(draw(w.seatFill), x - 150 * k, y - 105 * k, 300 * k, 170 * k)
+  const tile = draw(w.seatFill, w.seatRow)
+  if (tile) ctx.drawImage(tile, x - 150 * k, y - 105 * k, 300 * k, 170 * k)
 }

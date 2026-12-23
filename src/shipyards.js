@@ -38,13 +38,24 @@ export function addShipyards(kit) {
   function glazing(shape, base, top, level, office = false) {
     const palette = office ? officeGlass : hotelGlass
     const outline = rim(shape, base)
+    const inset = rim(shape, base, -1)
+    let distance = 0
     let col = 0
     for (let i = 0; i < outline.length; i++) {
       const [x, , z] = outline[i],
         next = outline[(i + 1) % outline.length]
       const dx = next[0] - x,
         dz = next[2] - z
-      const n = Math.max(1, Math.round(Math.hypot(dx, dz) / (office ? 3.4 : 4.1)))
+      const length = Math.hypot(dx, dz)
+      const n = Math.max(1, Math.round(length / (office ? 3.4 : 4.1)))
+      const radial = (t) => {
+        if (i % 5 === 4) return // the straight run between corner arcs
+        const other = inset[i + 1]
+        const u = (x - inset[i][0]) * (1 - t) + (next[0] - other[0]) * t
+        const v = (z - inset[i][2]) * (1 - t) + (next[2] - other[2]) * t
+        const norm = Math.hypot(u, v)
+        return [u / norm, v / norm]
+      }
       const p = (t, h) => [x + (t * dx) / n, h, z + (t * dz) / n]
       function panel(start, end, color) {
         const a = p(start, base),
@@ -52,6 +63,11 @@ export function addShipyards(kit) {
           c = p(end, top),
           d = p(end, base)
         paint.setHex(color)
+        if (palette.includes(color)) {
+          const u = (t) => distance + length * t / n
+          kit.windowPanel(a, b, c, d, u(start), u(end), radial(start / n), radial(end / n))
+          return
+        }
         triangle(a, b, c)
         triangle(a, c, d)
       }
@@ -64,6 +80,7 @@ export function addShipyards(kit) {
           (level * 7 + col * 3) % 29 === 0 ? 0xe0c69f : palette[(col * 7 + Math.floor(col / 4) + level) % 5],
         )
       }
+      distance += length
     }
   }
   function balcony(shape, y, level, office = false) {
@@ -71,16 +88,34 @@ export function addShipyards(kit) {
     const wave = office ? 1.16 * Math.cos(level * 0.89) : 0.36 * Math.sin(level)
     const edge = (h, delta = 0) => rim(shape, y + h, depth + delta, wave)
     const top = edge(1.12)
-    wall(edge(-0.05, -0.34), edge(0.25), sand)
+    const soffit = edge(-0.05, -0.34)
+    wall(soffit, edge(0.25), sand)
+    cap(soffit.reverse(), office ? 0x915f3c : 0xbe9872)
     wall(edge(0.25), top, white)
     cap(top, limestone)
     if (!office) {
       const rail = edge(2.56, -0.25),
         inside = edge(2.56, -0.55)
-      wall(edge(1.12, -0.25), edge(2.36, -0.25), 0x98c9ce)
+      const glassBase = edge(1.12, -0.25)
+      wall(glassBase, edge(2.36, -0.25), 0x84b9be, true)
       wall(edge(2.36, -0.25), rail, white)
       wall(rail, inside, white)
       wall(inside, edge(1.12, -0.55), 0x82aeb3)
+      // Narrow joint caps subdivide the balcony glass on the two long faces.
+      // Only the outward faces are visible between the slab and handrail.
+      paint.setHex(0xc7dadb)
+      for (const i of [4, 14]) {
+        const [x, h, z] = glassBase[i], [u, , v] = glassBase[i + 1]
+        const length = Math.hypot(u - x, v - z), count = Math.ceil(length / 2.65)
+        const dx = (u - x) / length, dz = (v - z) / length
+        const p = (k, height) => [x + dx * k + .035 * dz, h + height, z + dz * k - .035 * dx]
+        for (let j = 1; j < count; j++) {
+          const k = length * j / count
+          const a = p(k, 0), b = p(k, 1.24), c = p(k + .06, 1.24), d = p(k + .06, 0)
+          triangle(a, b, c)
+          triangle(a, c, d)
+        }
+      }
     }
   }
   function planter(x, z, w, d, y) {
@@ -123,16 +158,81 @@ export function addShipyards(kit) {
     }
   }
 
-  // One Tower Court. Recessed retail and a colonnade below the five office floors.
+  // Bay Street arrivals based on the HKS presentation, pp. 183, 186–188, 194.
+  // https://dia.jacksonville.gov/cms/getattachment/9940d340-eb78-4c67-a906-a063843760c2/20230511_DDRB-AGENDA-PACKET#page=186
+  // The traffic mesh owns the curb. Stop both aprons at the back of its sidewalk.
+  function forecourt(x, z, width, depth, hotel) {
+    const front = z - depth / 2, rear = z + depth / 2
+    terrace(x, z, width, depth, 4, 0, 0, .14, 0xd2c6af)
+    terrace(x, z, width - 5, depth - 1.6, 4, 0, .14, .05, hotel ? 0xb09d88 : 0x777875)
+    const planting = hotel ? 10 : 4.15
+    const island = front + planting / 2 + .25
+    terrace(x, island, width - 26, planting, planting * .44, 0, .19, .17, limestone)
+    terrace(x, island, width - 27, planting - .75, planting * .36, 0, .36, .07, 0x598253)
+    for (const side of both) {
+      const u = x + side * (width / 2 - 8)
+      block(8, 2.2, 0, .16, 0xb8b1a4, { x: u, z: front })
+      for (let i = -3; i <= 3; i++)
+        block(.57, 1.76, .19, .222, 0xe7deca, { x: u + i, z: front + 1.86 })
+      for (const offset of [4, 11]) {
+        const v = x + side * offset
+        disk(v, rear - 1.16, .17, .19, 1.34, 0x4f585a, 8)
+        disk(v, rear - 1.16, .18, 1.34, 1.51, 0xffe690, 8)
+      }
+      const lampX = x + side * (width / 2 - 15.5)
+      disk(lampX, island, .12, .4, 5.25, navy, 6)
+      disk(lampX, island, .55, 5.22, 5.45, 0xffe690, 8)
+      disk(lampX, island, .64, 5.45, 5.56, navy, 8)
+      kit.lamp(lampX, 5.34, island, 0xffce89)
+    }
+    // Bronze door pulls, transoms, sidelights and a projecting light trough.
+    const bottom = hotel ? 2.6 : 1.35, face = hotel ? -37.47 : -16.47
+    block(11.6, .64, bottom, bottom + 4.58, navy, { x, z: face + .3 })
+    for (let i = 0; i < 8; i++) {
+      const u = x + (i - 3.5) * 1.43
+      block(1.34, .18, bottom + .08, bottom + 3.3, i % 3 ? 0x285671 : 0x346681, { x: u, z: face - .08 })
+      block(1.34, .18, bottom + 3.42, bottom + 4.5, 0x76a2a4, { x: u, z: face - .08 })
+      if (i >= 2 && i < 6) {
+        block(.09, .16, bottom + .72, bottom + 2.3, 0xd5ae72, { x: u + (i % 2 ? -.49 : .49), z: face - .23 })
+      }
+    }
+    block(12.4, .95, bottom + 4.58, bottom + 4.84, timber, { x, z: face })
+    block(11.7, 1.04, bottom + 4.59, bottom + 4.68, 0xffe690, { x, z: face })
+  }
+
+  // One Tower Court. The glass has a continuous silver ribbon flowing
+  // between floors, visible behind the ceremony in photos 6 and 7.
+  // https://www.jaguars.com/photos/k000608-jaguars-one-tower-court-grand-opening-ceremony
+  function ribbon(level, center, endFace = false) {
+    const p = (i, lift) => {
+      const t = i / 14, k = center + (t - .5) * 10.4
+      const v = level % 2 ? t : 1 - t
+      const y = 9.21 + 7 * level + v * v * (3 - 2 * v) * 5.47 + lift
+      return endFace ? point(-29.69, y, -k) : point(k, y, -19.69)
+    }
+    for (let i = 0; i < 14; i++) {
+      for (const [from, to, color] of [[-.22, 0, navy], [0, .3, 0xe8edeb]]) {
+        paint.setHex(color)
+        const a = p(i, from), b = p(i + 1, from), c = p(i + 1, to), d = p(i, to)
+        triangle(a, d, c)
+        triangle(a, c, b)
+      }
+    }
+  }
   site(30.3214167, -81.6413611, 46, 0.274)
   block(74, 59, 0, 1.35, limestone, { bevel: 9 })
   glazing([0, 0, 52, 32, 8, 0], 1.35, 8, 1, true)
+  forecourt(0, -36.55, 63, 14.8, false)
   for (const side of both) {
     for (let x = -21; x <= 21; x += 14) disk(x, side * 18, 0.82, 1.35, 8.1, white, 8)
     block(17, 5, 6.4, 6.84, timber, { z: side * 18.5 })
     block(17, 5, 6.84, 7.2, white, { z: side * 18.5 })
     for (const x of [-22, 22]) planter(x, side * 23.7, 13, 2.6, 1.35)
-    for (let i = 0; i < 5; i++) block(16, 1.12, 0, 1.35 - i * 0.26, white, { z: side * (29.7 + i * 1.1) })
+    for (let i = 0; i < 6; i++) block(17, .42, 0, 1.35 - i * .19, limestone, { z: side * (29.7 + i * .42) })
+    for (const x of [-8, 0, 8]) {
+      beam([x, 2.43, side * 29.43], [x, 1.35, side * 32], .11, .1, metal)
+      for (const [z, h] of [[29.5, 2.43], [31.9, 1.39]]) block(.1, .1, .18, h, metal, { x, z: side * z })
+    }
     for (const x of [-32, 32]) palm(x, side * 18, 1.35, 11)
     sign('ONE TOWER COURT', 0, 7.24, side * 21.18, 15, 1.65, side > 0 ? 0 : Math.PI, white, navy)
   }
@@ -142,7 +242,9 @@ export function addShipyards(kit) {
     balcony(office, y, i, true)
     if (i < 5) {
       glazing(office, y + 1.12, y + 7, i, true)
-      wall(rim(office, y + 5.82, 0.1), rim(office, y + 7, 0.1), navy)
+      wall(rim(office, y + 6.72, 0.1), rim(office, y + 7, 0.1), navy)
+      for (const x of [-12.5, .5, 13.5]) ribbon(i, x + (i % 2 ? 1 : -1))
+      ribbon(i, i % 2 ? 2 : -2, true)
     }
   }
   // Recessed mechanical plant, air handlers and shaded roof terrace.
@@ -173,9 +275,30 @@ export function addShipyards(kit) {
   glazing([-6, -5, 113, 64, 15, 0], 2.6, 12.4, 0)
   terrace(-6, -5, 114, 65, 15, 0, 4.95, 0.46, limestone)
   terrace(-6, -5, 116, 67, 16, 0, 12.4, 1.6, limestone)
+  forecourt(-3, -62, 92, 25.5, true)
+  // Sheltered hotel drop-off. Steps meet the drive at grade, with the
+  // double-height glass lobby behind the stepped limestone canopy.
   terrace(-3, -39, 46, 13, 5, 0, 9, 1.3, white)
-  block(26, 6, 2.6, 5.25, sand, { x: -3, z: -40 })
-  for (let i = 0; i < 8; i++) block(22, 0.89, 2.6, 5.22 - i * 0.32, limestone, { x: -3, z: -43.4 - i * 0.88 })
+  block(35, 7.9, 8.56, 9, 0x935f43, { x: -3, z: -41.2 })
+  block(32, .2, 8.54, 8.75, 0xffe690, { x: -3, z: -45.16 })
+  block(28, 1.5, 0, 2.6, sand, { x: -3, z: -49.52 })
+  for (let i = 1; i <= 12; i++) block(25, .39, 0, 2.6 - i * .185, limestone, { x: -3, z: -50.08 - i * .39 })
+  for (const x of [-15, -8, 2, 9]) {
+    beam([x, 3.62, -50.3], [x, 1.32, -55], .1, .11, metal)
+    for (const t of [0, .5, 1]) {
+      const y = 3.62 - t * 2.3
+      block(.11, .11, y - 1.16, y, metal, { x, z: -50.3 - t * 4.7 })
+    }
+  }
+  for (const side of both) {
+    const x = -3 + 24 * side
+    terrace(x, -69, 11, 5.5, 2, 0, .43, .54, 0x335837)
+    terrace(x, -69, 10.5, 5, 2, 0, .97, .39, 0x63804b)
+    for (const k of [-4, 4]) palm(x + k, -69, 1.36, 9.3 + side * .6)
+    const fins = -3 + 29 * side
+    for (let i = -5; i <= 5; i++) block(.26, .8, 5.35, 12.4, 0xa57a54, { x: fins + i, z: -37.3 })
+    planter(x, -46, 15, 3, 2.6)
+  }
   for (const x of [-20, 14]) disk(x, -42, 0.68, 2.6, 9, limestone, 8)
   for (const x of [-51, -33, 32, 44]) palm(x, -40, 2.6, 10.7)
   block(26, .6, 8.65, 13.2, white, { x: -3, z: -45.62 })

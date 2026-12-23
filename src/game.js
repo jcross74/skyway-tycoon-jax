@@ -13,6 +13,7 @@ import {
   lockReason,
 } from './metro.js'
 import { stations, links } from './locations.js'
+import { platformApproach } from './platform-approach.js'
 import { closeHearingDay, openHearingStation, validHearings } from './council.js'
 
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -140,8 +141,25 @@ export const connections = (s, id) => s.edges.filter((e) => e.a === id || e.b ==
 // survey polyline remains the source of construction and operation costs.
 export function trackPath(s, e) {
   const path = pathFor(s, e)
-  if (e.alignment) return path
-  return alignPlatforms(s, path, e)
+  const line = e.alignment ? path : alignPlatforms(s, path, e)
+  // Older saves can have angled entrances. Keep the original handles,
+  // prices and survey data intact when rebuilding the physical track.
+  return stationApproaches(s, line, e) ?? line
+}
+
+export function stationApproaches(s, path, edge, clear) {
+  for (const reverse of [false, true]) {
+    const stop = reverse ? path.at(-1) : path[0]
+    const first = connections(s, stop.id)[0]
+    if (!first || first === edge) continue
+    const incoming = pathFor(s, first)
+    const ref = first.a === stop.id ? incoming[1] : incoming.at(-2)
+    const points = reverse ? path.slice().reverse() : path
+    const fitted = platformApproach(points, ref, clear)
+    if (!fitted) return
+    if (fitted !== points) path = reverse ? fitted.reverse() : fitted
+  }
+  return path
 }
 
 export function alignPlatforms(s, path, edge) {

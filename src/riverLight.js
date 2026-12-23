@@ -148,6 +148,7 @@ export function riverLight(world, surface) {
     spread: { value: 1 },
   }
   const fog = (scene.fog = new T.Fog(salt))
+  world.waterUniforms = uniforms
   const sky = skyDome(uniforms)
   scene.add(sky)
   estuary(surface, uniforms)
@@ -158,7 +159,7 @@ export function riverLight(world, surface) {
   const mirror = new T.PerspectiveCamera()
   function reflect(camera) {
     reflection ??= new T.WebGLRenderTarget(1, 1)
-    const size = Math.min(0.36, 560 / world.w, 360 / world.h)
+    const size = world.hdActive ? Math.min(.6, 920 / world.w, 590 / world.h) : Math.min(0.36, 560 / world.w, 360 / world.h)
     reflection.setSize(Math.ceil(world.w * size), Math.ceil(world.h * size))
     mirror.copy(camera)
     mirror.position.y *= -1
@@ -188,11 +189,12 @@ export function riverLight(world, surface) {
     uniforms.amber.value = gold
     uniforms.spread.value = Math.max(1, 4 / world.scale)
     uniforms.mirrorMix.value = 0
-    sky.visible = crossing
-    if (crossing) {
-      fog.near = 85
-      fog.far = 2110
-      if (!world.low) {
+    if (world.hdActive) fog.color.copy(world.hdHorizon)
+    sky.visible = crossing && !world.hdActive
+    if (camera.isPerspectiveCamera) {
+      fog.near = crossing ? 85 : 15
+      fog.far = crossing ? (world.hdActive ? 3350 : 2110) : camera.far * .97
+      if (!world.low && (crossing || world.follow === 'boat')) {
         reflect(camera)
         uniforms.mirrorMix.value = 0.48
       }

@@ -1,7 +1,7 @@
 import { trackOffset } from './guideways.js'
 
-// Keep the stair exit clear from x = 5 to 9. Smaller palms fill the
-// opposite ends of the apron, below the elevated waiting areas.
+// Keep the wing planter beyond the switchback landing at x=1. The
+// entrance at x=-35 stays clear, including the overhanging fronds.
 export function palms({ box, quad, walls, cap }) {
   for (const s of [-1, 1]) {
     plant(s, 10.74, 20.5, 14.1, 1)

@@ -1,6 +1,26 @@
 // Local artwork also works in the offline map baker. See STATION-GUIDE.md
 // for the sources. Ordinary signs still work if one of the images is missing.
 const files = {
+  'RAM': 'ram-market.png',
+  'Cummer Museum': 'ram-cummer.png',
+  'CUMMER GALLERY OF ART': 'ram-inscription.svg',
+  'FIRST WATCH': 'west-first-watch.svg',
+  'BURGERFI': 'west-burgerfi.svg',
+  'THE FRESH MARKET': 'west-fresh-market.svg',
+  'ZUNZIBAR': 'west-zunzibar.png',
+  'MAYDAY': 'west-mayday.png',
+  'YMCA': 'west-ymca.svg',
+  'Mellow Mushroom': 'av-mellow.svg',
+  'Brick Restaurant': 'av-brick.svg',
+  'Biscottis': 'av-biscottis.png',
+  'The Blue Fish': 'av-bluefish.svg',
+  'The Fox': 'av-fox.svg',
+  'Sushiko': 'av-sushiko.svg',
+  'Southern Grounds': 'av-grounds.png',
+  'The Happy Cake Shop': 'av-happy.png',
+  'Josephine': 'av-josephine.png',
+  'MOJO No. 4': 'av-mojo.svg',
+  'Shores': 'av-shores.svg',
   FT: 'florida-theatre.svg',
   CSX: 'csx.svg',
   VyStar: 'vystar.svg',
@@ -81,6 +101,56 @@ function silhouette(image, color, bank) {
 }
 
 export function signArtwork(name, aspect, ink, backing) {
+  if (name === 'Cummer banner') {
+    // Stack the two words at the space in the horizontal museum mark.
+    const wordmark = art.get('Cummer Museum')
+    if (!wordmark) return
+    const canvas = document.createElement('canvas')
+    canvas.width = 504
+    canvas.height = Math.round(504 / aspect)
+    const c = canvas.getContext('2d')
+    c.drawImage(wordmark, 0, 0, 504, 118, 0, 0, 504, 118)
+    c.drawImage(wordmark, 540, 0, 484, 118, 0, 139, 484, 118)
+    c.globalCompositeOperation = 'source-in'
+    c.fillStyle = ink
+    c.fillRect(0, 0, 504, canvas.height)
+    return canvas
+  }
+  if (name === 'WINSTON FAMILY YMCA') {
+    // Individual channel letters on the curved fitness wing.
+    const canvas = document.createElement('canvas')
+    canvas.height = 156
+    const w = canvas.width = Math.round(canvas.height * aspect)
+    const c = canvas.getContext('2d')
+    c.font = 'bold 136px Arial, sans-serif'
+    c.letterSpacing = '6px'
+    c.textAlign = 'center'
+    c.shadowOffsetY = 4
+    c.shadowColor = '#14252b66'
+    c.fillStyle = ink
+    c.fillText(name, w / 2, 128, w * .986)
+    return canvas
+  }
+  if (name === 'RIVERSIDE ARTS MARKET') {
+    const canvas = document.createElement('canvas')
+    canvas.height = 192
+    const w = canvas.width = Math.round(canvas.height * aspect)
+    const c = canvas.getContext('2d')
+    c.textAlign = 'center'
+    c.fillStyle = '#f9bf27'
+    c.fillRect(0, 0, w, canvas.height)
+    c.fillStyle = ink
+    c.font = 'bold 43px Arial, sans-serif'
+    c.letterSpacing = '2px'
+    c.fillText('HOME OF THE', w / 2, 40)
+    for (const x of [w / 2 - 410, w / 2 + 190]) c.fillRect(x, 24, 220, 3)
+    c.font = '900 112px Arial, sans-serif'
+    c.fillText(name, w / 2, 132, w * .96)
+    c.font = 'bold 45px Arial, sans-serif'
+    c.letterSpacing = '5px'
+    c.fillText('SATURDAYS 10 AM TO 3 PM', w / 2, 181)
+    return canvas
+  }
   const ballpark = name === 'VyStar Ballpark'
   const campus = name.startsWith('FSCJ ') ? name.slice(5) : ''
   const key = ballpark ? 'VyStar' : campus ? 'FSCJ' : name
@@ -106,7 +176,8 @@ export function signArtwork(name, aspect, ink, backing) {
   if (screen) {
     ctx.shadowBlur = h * .065
     ctx.shadowColor = '#ffba334c'
-  } else {
+  } else if (!['RAM', 'Cummer Museum', 'CUMMER GALLERY OF ART', 'YMCA'].includes(key)) {
+    // Printed marks and the already engraved museum name need no second edge.
     ctx.shadowOffsetY = h * .025
     ctx.shadowColor = '#041a36'
   }

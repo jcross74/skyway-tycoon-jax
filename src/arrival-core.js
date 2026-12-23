@@ -1,3 +1,6 @@
+import { addBayRiverfront } from './bay-riverfront.js'
+import { parkedCar } from './parked-cars.js'
+
 // Locations in Jacksonville map metres, matched to the mapped building outlines
 // and shoreline. A site without a draw function reuses a district model.
 // Local +z faces the primary entrance. See STATION-GUIDE.md for venue references.
@@ -146,7 +149,8 @@ function treatyOak({ terrace, disk, beam, sign, walk }) {
 }
 
 
-function garage({ box, sign, beam }) {
+function garage(kit) {
+  const { box, sign, beam } = kit
   for (let floor = 0; floor < 6; floor++) {
     const y = floor * 3.6
     box(0, 0, 63, 118, y, y + 1.3, cream)
@@ -155,7 +159,9 @@ function garage({ box, sign, beam }) {
   for (const x of [-29, 0, 29]) for (let z = -57; z <= 57; z += 19) box(x, z, 2, 2, 0, 19, stone)
   for (const x of [-20, 0, 20]) for (let i = -6; i <= 6; i++) {
     box(x, i * 8, 12, .24, 19.3, 19.4, white)
-    if ((i + x) % 3) box(x, i * 8 + 3, 5, 2.4, 19.32, 21, [navy, white, red][Math.abs(i) % 3])
+    // Keep the space beside the stair tower clear.
+    if ((i + x) % 3 && !(x === -20 && i === 6))
+      parkedCar(kit, x, i * 8 + 3, 19.3, i % 2 ? pi : 0, [navy, white, red][Math.abs(i) % 3])
   }
   box(-24, 55, 12, 11, 0, 25, teal)
   sign('P', -24, 20, 60.6, 8, 8, 0, white)
@@ -218,44 +224,6 @@ function jackRabbits({ box, beam, disk, sign }) {
   beam([-7.5, 3.7, 7.8], [7.5, 3.7, 7.8], 2, .32, gold)
   sign('JACK RABBITS', 0, 5.28, 7.27, 13.6, 2.4, 0, cream)
   for (const x of [-6, -2, 2, 6]) disk(x, 8.5, .12, 0, 3.7, navy, 5)
-}
-
-// The museum ship lies perpendicular to the Northbank. Taper the hull down
-// to its waterline. The two stacks, lattice mast and deck mounts read in silhouette.
-function orleck({ point, wall, cap, box, beam, disk, sign }) {
-  const steel = 0x95a4aa, deck = 0x566879, hull = 0x697e89
-  const outline = (w, y) => [[0,59],[4,44],[6.5,25],[6.5,-35],[5,-54],[3,-59],[-3,-59],[-5,-54],[-6.5,-35],[-6.5,25],[-4,44]]
-    .reverse().map(([x,z]) => point(x*w, y + (z > 25 ? (z-25)*.061 : 0), z))
-  wall(outline(.81, -.8), outline(1, 4.4), hull)
-  cap(outline(1, 4.4), deck)
-  box(0, -3, 11, 61, 4.4, 7, steel)
-  box(0, 15, 9, 14, 7, 10, steel)
-  box(0, 15, 9.4, 13, 10, 12, navy)
-  box(0, 15, 10.8, 14, 12, 12.6, steel)
-  for (const z of [1, -15]) {
-    disk(0,z,2.4,7,15,steel,10)
-    disk(0,z,2.44,15,16,navy,10)
-    disk(0,z,1.94,16,16.04,deck,10)
-  }
-  for (const side of [-1,1]) {
-    beam([side * 4,7,8],[0,24,8],.48,.48,steel)
-    beam([0,24,8],[side * 4,7,5],.46,.46,steel)
-    box(side * 5.4, -6, 1.6, 8, 7, 9, cream)
-    sign('886', side * 6.53, 3, 21, 6, 2.4, side * pi / 2, white)
-  }
-  for (const h of [16, 20, 23]) box(0, 8, 13 - (h-16), .64, h, h + .45, navy)
-  box(0, 8, .52, .52, 17, 28, metal)
-  disk(0,8,1.85,24,24.8,white,8)
-  for (const z of [33,-43]) {
-    const y = z > 0 ? 5.4 : 4.4
-    disk(0,z,3.2,y-.7,y+1,deck,10)
-    box(0,z,5,5,y+1,y+4,steel)
-    for (const x of [-1,1]) beam([x,y+3,z],[x,y+5,z+Math.sign(z)*9],.46,.46,steel)
-  }
-  box(-13, -32, 4, 80, 0, 1.7, stone)
-  beam([-13,1.7,-6],[-6,4.6,4],2,.45,white)
-  beam([-13,1.7,-37],[-6,4.6,-28],2,.45,white)
-  for (let z = -68; z <= 8; z += 10) disk(-14.4,z,.42,1.7,3,navy,6)
 }
 
 function metropolitan({ walk, box, tree, palm, block, beam }) {
@@ -441,7 +409,7 @@ export const core = {
     place('Decca Live',615,-60,21,37,14,.245),
     place('SIP on the Rooftop',615,-60,23,36,19,.245),
   ],
-  shipyards: [place('Jacksonville Naval Museum · USS Orleck',898,226,38,147,28,.25,orleck,32)],
+  shipyards: [place('Jacksonville Naval Museum · USS Orleck',898,226,38,147,28,.25,addBayRiverfront,32)],
   arena: [
     // St. Andrew’s, including the red brick steeple, in arenaDistrict.js.
     place('Jacksonville History Center',1609,-125,31,27,22,.267),

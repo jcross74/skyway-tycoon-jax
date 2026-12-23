@@ -10,18 +10,21 @@ const framing = {
   'airport-0': { pitch: .56, zoom: .82 },
   'airport-1': { x:-2364, z:-18434, turn: .19, pitch:.55, w:46, d:18, h:14 },
   'arena-1': { turn: .59, zoom: .93 },
-  'arts-0': { zoom:1.16 },
-  'arts-1': { zoom:1.1 },
+  'arts-0': { x:-1502,z:1009, turn:.10, pitch:.29, w:47, d:23, h:10, zoom:1.06 },
+  'arts-1': { x:-1623,z:1081, turn:-3.14, pitch:.26, w:46, d:16, h:13 },
+  'avondale-1': { x:-4162,z:3100,turn:.40,pitch:.24,w:28,d:12,h:7,zoom:1.17 },
+  'edgewood-1': { x:-4237,z:3131,turn:-.32,pitch:.28,w:31,d:12,h:8,zoom:1.12 },
   'baptist-0': { turn: -.22, pitch:.54 },
   'beaches-2': { turn: -.21, zoom:2.2, z:3815 },
   'beaches-town-1': { pitch:.54, turn: .18, zoom:1.18 },
-  'brooklyn-0': { turn:.34, zoom:1.2 },
+  'brooklyn-0': { x:-1066,z:429, turn:.5, pitch:.26, w:62, d:36, h:21, zoom:1.11 },
   'central-0': { pitch:.54, turn:.28 },
   'cecil-0': { x:-22180, z:8272, turn:.23, pitch:.56, w:77, d:36, h:16 },
   'dunn-0': { pitch:.54, turn:.15, zoom:1.15 },
   'eastbay-0': { pitch:.54, turn:-.56, zoom:1.15 },
   'eastbay-1': { pitch:.54, turn:.28, zoom:1.08, h:54 },
   'edgewood-0': { pitch:.88, turn:.15, zoom:1.14 },
+  'fivepoints-1': { x:-2018,z:1141, turn:.15, pitch:.22, w:28, d:13, h:14 },
   'florida-0': { x:390, z:-169, w:21, d:7, h:12, turn:-.32, pitch:.14, zoom:1.11, dy:.72 },
   'florida-1': { turn: .25, pitch:.54, x:612, z:-46, d:14, h:17, w:23 },
   'florida-2': { turn:-.51, pitch:.8, dy:8, h:15, w:21, d:19, z:-56 },
@@ -71,8 +74,36 @@ try {
     }
     world.sun.shadow.mapSize.set(1024,1024)
     world.clock = 4
-    window.printPlace = ({id,station,x,z,h,w,d,angle,turn,pitch,zoom = 1,dy = 0}) => {
+    // Bake a single frame with the same outfits and paths as the live city.
+    let visitors
+    async function poseVisitors() {
+      const { commuter, preloadCommuters } = await import('/src/commuter.js')
+      const { visitorPose } = await import('/src/hd-visitors.js')
+      await preloadCommuters()
+      const items = []
+      for (const { guests } of world.scene.userData.visitorSites) {
+        for (const [seed, path] of guests.entries()) {
+          const pose = visitorPose(path, world.clock, false)
+          const actor = commuter(path.outfit)
+          if (!actor) throw Error('Missing visitor outfit ' + path.outfit)
+          actor.userData.pose({ ...pose, seed, phase: Math.max(0, pose.phase), slope: 0, time: world.clock })
+          actor.position.set(pose.px, pose.py, pose.pz)
+          actor.rotation.y = pose.yaw
+          actor.castShadow = true
+          world.scene.add(actor)
+          items.push(actor)
+        }
+      }
+      return items
+    }
+    window.printPlace = async ({id,station,x,z,h,w,d,angle,turn,pitch,zoom = 1,dy = 0}) => {
+      const hasVisitors = ['arts', 'memorial', 'florida'].includes(id)
+      if (hasVisitors) visitors ??= await poseVisitors()
+      if (visitors) for (const actor of visitors) actor.visible = hasVisitors
       world.sight = station && sights.find(site => site.id === id)
+      // A close-up must use the entrance camera's lower tilt limit.
+      // The city map clamps its pitch to .53 after framing the subject.
+      if (!world.sight && pitch < .53) world.sight = { entrance:{x,z,y:0}, pitch }
       world.follow = world.sight?.entrance ? 'landmark' : null
       const skew = turn ?? (w < d*.8 ? 1.13 : -.32)
       world.rotation = skew - angle

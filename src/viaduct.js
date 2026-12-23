@@ -20,19 +20,72 @@ const concrete = 0xdcd3bf,
 const paint = new MeshLambertMaterial({ vertexColors: true })
 const sides = [-1, 1]
 
-// Extend track past the stopping point so the rear half of a train is
-// supported at a terminus. The extension disappears when the line continues.
-export function terminalPaths(s) {
+// Collect outward tangents from both ends of each elevated survey. The
+// arrays are local to the renderer, so splitting a span never edits a save.
+function elevatedPaths(s) {
+  const lines = [], leads = new Map()
+  function register(line, reverse) {
+    const stop = line.at(reverse ? -1 : 0)
+    const next = line.at(reverse ? -2 : 1)
+    if (!leads.has(stop)) leads.set(stop, [])
+    leads.get(stop).push({ line, reverse, next, length: distance(stop, next) })
+  }
+  for (const edge of s.edges) {
+    if (edge.type === 'tunnel') continue
+    const line = trackPath(s, edge)
+    // Ignore zero length end spans just as makeService does.
+    while (line.length > 2 && distance(line[0], line[1]) < 0.001) line.splice(1, 1)
+    while (line.length > 2 && distance(line.at(-1), line.at(-2)) < 0.001) line.splice(-2, 1)
+    lines.push(line)
+    register(line, false)
+    register(line, true)
+  }
+  return { lines, leads }
+}
+
+// LaVilla still needs track behind the train when the Brooklyn branch
+// opens. Only a route leaving the opposite end replaces the buffer track.
+export function terminalPaths(s, leads = elevatedPaths(s).leads) {
   const paths = []
-  for (const stop of s.stops) {
-    const links = s.edges.filter((e) => e.type !== 'tunnel' && (e.a === stop.id || e.b === stop.id))
-    if (links.length !== 1) continue
-    const line = trackPath(s, links[0])
-    const next = line[0] === stop ? line[1] : line.at(-2)
-    const k = 50 * railScale / distance(stop, next)
-    paths.push([stop, { x: stop.x + (stop.x - next.x) * k, z: stop.z + (stop.z - next.z) * k }])
+  for (const [stop, group] of leads) {
+    const { next, length } = group[0]
+    const dx = next.x - stop.x, dz = next.z - stop.z
+    if (group.some(({ next: p }) => dx * (p.x - stop.x) + dz * (p.z - stop.z) <= 0)) continue
+    const k = 50 * railScale / length
+    paths.push([stop, { x: stop.x - dx * k, z: stop.z - dz * k }])
   }
   return paths
+}
+
+// Give overlapping leads the same vertices up to the actual fork. Surveys
+// round coordinates to millimetres, so allow a small cross-track error.
+function shareLeads(leads) {
+  for (const [stop, group] of leads) {
+    if (group.length < 2) continue
+    function onLead(p, { next, length }) {
+      const dx = next.x - stop.x, dz = next.z - stop.z
+      const x = p.x - stop.x, z = p.z - stop.z
+      return x * dx + z * dz > 0 && Math.abs(x * dz - z * dx) <= 0.002 * length
+    }
+    // Central's reverse service adds a redundant point on the same
+    // straight. Remove it before looking for genuine branch points.
+    for (const lead of group) {
+      const { line, reverse, next, length } = lead
+      const after = line.at(reverse ? -3 : 2)
+      if (!after || !group.some((g) => g.length > length && distance(after, g.next) === 0 && onLead(next, g))) continue
+      line.splice(reverse ? -2 : 1, 1)
+      lead.next = after
+      lead.length = distance(stop, after)
+    }
+    group.sort((a, b) => a.length - b.length)
+    for (const lead of group) {
+      const { line, reverse, length } = lead
+      const points = group
+        .filter((g) => g.length < length && onLead(g.next, lead))
+        .map((g) => g.next)
+      if (points.length) line.splice(reverse ? -1 : 1, 0, ...(reverse ? points.reverse() : points))
+    }
+  }
 }
 
 // A cross-section runs clockwise in (lateral, height) coordinates. Each
@@ -59,22 +112,24 @@ const deck = [
 ]
 // Rubber-tyred running strips flank the steel guide beam. Combine the
 // strips and rail into one extrusion so curves share the same end rings.
+// Keep the tread at the coach contact height, with extra shoulder for
+// the inner and outer tyres as a rigid coach turns over the guide.
 const runningSurface = [
   [-3.06, 22.59, steel],
-  [-2.64, 22.59, navy],
-  [-2.64, 22.95, 0x354451],
-  [-1.56, 22.95, navy],
-  [-1.56, 22.59, 0x809696],
+  [-3.0, 22.59, navy],
+  [-3.0, 23, 0x354451],
+  [-1.2, 23, navy],
+  [-1.2, 22.59, 0x809696],
   [-0.53, 22.59, navy],
   [-0.53, 22.93, steel],
   [-0.41, 23.08, 0xe7f4ef],
   [0.41, 23.08, steel],
   [0.53, 22.93, navy],
   [0.53, 22.59, 0x809696],
-  [1.56, 22.59, navy],
-  [1.56, 22.95, 0x354451],
-  [2.64, 22.95, navy],
-  [2.64, 22.59, steel],
+  [1.2, 22.59, navy],
+  [1.2, 23, 0x354451],
+  [3.0, 23, navy],
+  [3.0, 22.59, steel],
   [3.06, 22.59, navy],
   [3.06, 22.29, navy],
   [-3.06, 22.29, navy],
@@ -219,32 +274,46 @@ function spansFor(s) {
     if (!nodes.has(key)) nodes.set(key, { x: p.x, z: p.z, neighbors: new Set() })
     return nodes.get(key)
   }
-  function add(line, terminal) {
+  function add(line, { terminal = false, berth = false } = {}) {
     let offset = 0
     for (let i = 1; i < line.length; i++) {
       const a = node(line[i - 1]),
         b = node(line[i]),
         length = distance(a, b)
-      // A platform lead can split a single existing span into two
-      // perfectly collinear legs on the reverse service at Central.
-      if (i + 1 < line.length) {
-        const c = node(line[i + 1])
-        if (a.neighbors.has(c) && Math.abs(length + distance(b, c) - distance(a, c)) < 1e-6) {
-          offset += distance(a, c)
-          i++
-          continue
-        }
-      }
       if (length && !a.neighbors.has(b)) {
         a.neighbors.add(b)
         b.neighbors.add(a)
-        spans.push({ a, b, length, offset, terminal })
+        spans.push({ a, b, length, offset, terminal, berth })
       }
       offset += length
     }
   }
-  for (const edge of s.edges) if (edge.type !== 'tunnel') add(trackPath(s, edge), false)
-  for (const line of terminalPaths(s)) add(line, true)
+  const { lines, leads } = elevatedPaths(s)
+  const terminals = terminalPaths(s, leads)
+  shareLeads(leads)
+  for (const line of lines) add(line)
+  for (const line of terminals) add(line, { terminal: true })
+
+  // Tunnel trains are visible only at platforms. An interchange already
+  // has beams, so fit one pair to each remaining station's boarding edge.
+  const covered = new Set(leads.keys())
+  for (const edge of s.edges) {
+    if (edge.type !== 'tunnel') continue
+    const line = trackPath(s, edge)
+    for (const stop of [line[0], line.at(-1)]) {
+      if (covered.has(stop)) continue
+      const distinct = (p) => distance(stop, p) >= 0.001
+      const next = stop === line[0] ? line.find(distinct) : line.findLast(distinct)
+      if (!next) continue
+      const k = 50 * railScale / distance(stop, next)
+      const ends = sides.map((side) => ({
+        x: stop.x + side * k * (next.x - stop.x),
+        z: stop.z + side * k * (next.z - stop.z),
+      }))
+      add(ends, { berth: true })
+      covered.add(stop)
+    }
+  }
   return spans
 }
 
@@ -252,6 +321,19 @@ function spansFor(s) {
 // at a miter, keeping extremely sharp player-built turns within bounds.
 function joint(p, other, dx, dz) {
   const end = { x: p.x, z: p.z, nx: -dz, nz: dx, cap: p.neighbors.size === 1 }
+  if (p.neighbors.size > 2) {
+    // Use the stem's end ring for every exit. Independent end cuts
+    // leave wedge-shaped gaps on the outside of a turnout.
+    const neighbors = [...p.neighbors]
+    const stem = neighbors.find(a => neighbors.every(b =>
+      a === b || (a.x - p.x) * (b.x - p.x) + (a.z - p.z) * (b.z - p.z) < 0))
+    if (stem) {
+      const x = stem.x - p.x, z = stem.z - p.z
+      const sign = dx * x + dz * z < 0 ? -1 : 1
+      end.nx = -sign * z / distance(p, stem)
+      end.nz = sign * x / distance(p, stem)
+    }
+  }
   if (p.neighbors.size !== 2) return end
   const previous = [...p.neighbors].find((n) => n !== other)
   const factor = (dx * (other.x - p.x) + dz * (other.z - p.z) > 0 ? 1 : -1) / distance(previous, p)
@@ -276,14 +358,16 @@ export function viaduct(scene, s, site, buildSwitches) {
   const joints = [],
     piers = [],
     plates = [],
-    alignment = []
+    alignment = [],
+    berths = []
   const spans = spansFor(s)
-  for (const { a, b, length, terminal } of spans) {
+  for (const { a, b, length, terminal, berth } of spans) {
     const dx = (b.x - a.x) / length,
       dz = (b.z - a.z) / length
     const start = joint(a, b, dx, dz),
       end = joint(b, a, dx, dz)
-    alignment.push({ start, end, terminal })
+    const target = berth ? berths : alignment
+    target.push({ start, end, terminal })
     extrude(start, end, walkway, 0, concrete)
     const at = (d) => ({ x: a.x + dx * d * railScale, z: a.z + dz * d * railScale, nx: -dz, nz: dx, cap: true })
     const yaw = -Math.atan2(dz, dx)
@@ -307,7 +391,7 @@ export function viaduct(scene, s, site, buildSwitches) {
   const switchTable = (start, end) =>
     extrude(start, end, rectangle(2 * (trackOffset + 3.6), 22.3, 22.56, steel), 0, steel)
   const switches = buildSwitches?.({ extrude, rectangle, runningGuide, alignment, switchTable })
-  const supports = planSupports(spans, s.stops, site)
+  const supports = planSupports(spans.filter((span) => !span.berth), s.stops, site)
   for (const p of supports) {
     crosshead(p, extrude)
     const yaw = Math.atan2(p.nx, p.nz)
@@ -325,6 +409,7 @@ export function viaduct(scene, s, site, buildSwitches) {
   track.name = 'Skyway guideway'
   track.castShadow = track.receiveShadow = true
   root.userData.alignment = alignment
+  root.userData.berths = berths
   root.userData.supports = supports
   root.userData.switches = switches ?? []
   root.add(track, columns, pads)

@@ -5,8 +5,15 @@ import { chromium } from 'playwright'
 
 const expected = {
   FT: 2,
+  'CUMMER GALLERY OF ART': 1, 'Cummer Museum': 1, 'Cummer banner': 1,
+  'WINSTON FAMILY YMCA': 2, YMCA: 2, 'RIVERSIDE ARTS MARKET': 1, RAM: 4,
+  'THE FRESH MARKET': 1, BURGERFI: 1, 'FIRST WATCH': 1, MAYDAY: 1, ZUNZIBAR: 1,
+  'Mellow Mushroom': 1, 'Brick Restaurant': 1, 'The Blue Fish': 1, 'The Fox': 1,
+  'Southern Grounds': 1, 'The Happy Cake Shop': 1, 'MOJO No. 4': 1,
+  Josephine: 1, Shores: 1, Sushiko: 1, Biscottis: 3,
   CSX: 2, VyStar: 4, 'Ameris Bank': 2, 'VyStar Ballpark': 1, WALMART: 1, TARGET: 1,
-  'EverBank Stadium': 2, 'DAILY’S PLACE': 3, JAGUARS: 2, 'FOUR SEASONS': 2,
+  // Two crests on One Tower Court and a third at the Gate 1 staircase.
+  'EverBank Stadium': 2, 'DAILY’S PLACE': 3, JAGUARS: 3, 'FOUR SEASONS': 2,
   'JACKSONVILLE UNIVERSITY': 1, UNF: 1, UF: 1, EWU: 1, FSCJ: 3,
   'FSCJ SOUTH': 1, 'FSCJ KENT': 1, 'FSCJ DEERWOOD CENTER': 1,
   'FSCJ DENTAL CLINIC': 1, 'FSCJ LIBRARY': 1, 'FSCJ ART GALLERY': 1, 'FSCJ AUDITORIUM': 1,
@@ -26,6 +33,10 @@ try {
     installLighting(w, [])
     const signs = {}, photos = {}
     const panels = w.scene.children.filter(m => Object.hasOwn(expected, m.name))
+    const fascia = w.scene.children.filter(m => m.name === 'EverBank • canopy fascia')
+    const logo = panels.find(m => m.name === 'EverBank Stadium')
+    if (fascia.length !== 2 || !fascia.every(m => m.material === logo.material))
+      throw Error('The two canopy signs must use the illuminated EverBank logo')
     for (const m of panels) {
       const map = m.material.map
       if (map.name !== m.name) throw Error('Missing artwork for ' + m.name)

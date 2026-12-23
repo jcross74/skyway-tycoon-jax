@@ -16,6 +16,16 @@ The [station list](src/arrival-sites.js) pairs every call with a model or a deta
 
 After editing a model, run `node scripts/landmark-footprints.mjs` to update track clearance. With the development server running, use `node scripts/arrival-prints.mjs` for daylight pictures and `NIGHT=1 node scripts/arrival-prints.mjs` for evening pictures. To refresh specific stops, append station IDs as in `NIGHT=1 node scripts/arrival-prints.mjs riverplace arena`. Rebuild the [compatible map layers](README.md) for geometry changes.
 
+### Brooklyn, Riverside and Avondale
+
+On the [Saturday ride from LaVilla](http://127.0.0.1:5173/#riverside), the first view of the [Winston Family YMCA](https://fcymca.org/locations/winston-family-ymca/) faces Riverside Avenue. After Brooklyn station, the camera looks back from the river. The teal lettering follows the curved glass wing. The [opening coverage](https://www.news4jax.com/community/2016/08/23/ymca-prepares-to-open-revamped-facility-in-riverside/) and [building photos](https://www.loc8nearme.com/florida/jacksonville/winston-family-ymca/2799147/) informed the design. The Y artwork uses the national mark from [YMCA of Greater Seattle](https://www.seattleymca.org/) in local colors.
+
+Beneath the Fuller Warren Bridge, the yellow banner borrows its wording from [photos of the market](https://en.wikipedia.org/wiki/Riverside_Arts_Market). The entrance pairs the [market’s bridge logo](https://riversideartsmarket.org/wp-content/uploads/2025/11/RAM_RAM_Bridge_Logo_Lockup_RGB.png) with its [Saturday hours](https://riversideartsmarket.org/). The gantry, sign sizes and stall positions are estimates for the game.
+
+The [Cummer entrance](https://www.loc.gov/pictures/item/2020720339/) still reads “Cummer Gallery of Art.” The model sets that inscription into the stone. The red banner and street sign use the [museum’s current wordmark](https://www.cummermuseum.org/wp-content/uploads/2023/11/cm_horizontal_logo_hq-1024x118.png). The [visitor map](https://www.cummermuseum.org/wp-content/uploads/2025/03/CMA-25002_MuseumMap_Brochure_Updates_M_NoBleed.pdf) informed the layout of the riverfront gardens.
+
+The other storefronts draw on [Brooklyn Station](https://www.regencycenters.com/property/detail/60648/Brooklyn-Station-on-Riverside), [FIVE on Park Street](https://www.visitjacksonville.com/directory/five/) and [St. Johns Avenue](https://www.moderncities.com/article/2020-nov-walkable-jacksonville-shoppes-of-avondale-page-2). [Biscottis](https://www.biscottis.net/), [Josephine](https://www.josephineavondale.com/), [Southern Grounds](https://www.southerngrounds.com/) and [The Happy Cake Shop](https://www.thehappycakeshop.com/) supplied the visual references for their respective marks. The other Avondale signs are redrawings. Colors, lighting and building dimensions are artistic estimates. All brands belong to their respective owners.
+
 ### Skyline signs
 
 At dusk, light follows the shape of the lettering and logos. Campus monuments get a warm wash from below. Colors and brightness are artistic estimates for the game. To compare close-ups from the same angle, run `BOTH=1 SHOTS=/tmp/skyway-signs node scripts/sign-night.mjs` with the dev server running.

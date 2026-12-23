@@ -4,7 +4,7 @@ const SAVE = 'skyway.city.v1'
 const SETTINGS = 'skyway.settings'
 const prefs = [
   'sound', 'intercom', 'voice', 'residentVoice', 'reduce', 'low',
-  'volume', 'labels', 'routes', 'demand', 'briefed',
+  'volume', 'labels', 'routes', 'demand', 'briefed', 'stadium2028',
 ]
 
 function applyPreferences(u, raw) {

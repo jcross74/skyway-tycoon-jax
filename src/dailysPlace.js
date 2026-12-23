@@ -3,7 +3,8 @@ import { everBank } from './locations.js'
 // The south extension of the stadium is one continuous canopy spanning two
 // venues. Its exposed trusses and folding eave follow the Populous photographs.
 // https://populous.com/projects/jacksonville-jaguars-amphitheater-and-flex-field
-export function addDailysPlace({ site, point, triangle, paint, block, beam, disk, palm, both, sign }) {
+export function addDailysPlace(kit) {
+  const { site, point, triangle, paint, block, beam, disk, palm, both, sign } = kit
   const { lat, lon, angle } = everBank
   site(lat - (214 * Math.cos(angle)) / 110900, lon - (214 * Math.sin(angle)) / 96150, 105, angle)
   // Work in stadium coordinates to join the concourse at the end zone.
@@ -64,13 +65,14 @@ export function addDailysPlace({ site, point, triangle, paint, block, beam, disk
   beam([-31, 20, 181], [20, 20, 181], 1, 1.2, steel)
   for (let x = -29; x < 20; x += 3) disk(x, 181, 0.52, 18.7, 19.5, 0xffbe5d, 6)
 
-  // Hangar doors with narrow translucent panels and a glazed entrance strip.
+  // Backlit fabric panels above the service doors. The pale blue tint
+  // shares the south wall's existing night lighting in landmarks.js.
   block(width, 80, 0.52, 16, 0xa9c5ce, { x: center, z: 238 })
   for (const side of both) {
     const x = center + (side * width) / 2
     for (let i = 0; i < 20; i++) {
       const z = 200 + i * 4
-      block(0.3, 3.9, 0.65, 16.9, i % 3 ? 0xcde0df : 0xe0eeea, { x, z })
+      block(0.3, 3.9, 0.65, 16.9, i % 3 ? 0xc5dedf : 0xe0eeea, { x, z })
       block(0.58, 0.24, 0.6, 17.3, steel, { x, z: z - 2 })
     }
     for (const y of [1.1, 14.8, 16.9]) beam([x, y, 198], [x, y, 278], 0.65, 0.5, steel)
@@ -79,6 +81,19 @@ export function addDailysPlace({ site, point, triangle, paint, block, beam, disk
     block(6.5, 18, 4.7, 5.3, white, { x: x + side * 2.8, z: 213 })
     block(.88, 38.4, 5.9, 14.1, navy, { x: x + side * .56, z: 231 })
     sign('DAILY’S PLACE', x + side * 1.08, 10, 231, 38, 8, (side * Math.PI) / 2, white, navy)
+    if (side < 0) {
+      // The upper track curves past this entrance. Keep the rods below
+      // the fascia and light the edge and the door heads independently.
+      for (const z of [206, 210, 216, 220]) beam([x - .23, z < 212 ? 8.62 : 5.79, z], [x - 5.8, 5.22, z], .12, .12, white)
+      block(.16, 17.8, 4.78, 5, 0xffe690, { x: x - 6.05, z: 213 })
+      for (let z = 207; z < 220; z += 3) {
+        block(.26, 2.55, 3.04, 3.21, steel, { x: x - .61, z })
+        block(.24, .12, .71, 3.16, navy, { x: x - .61, z })
+        for (const k of both) block(.15, .08, 1.48, 2.27, white, { x: x - .78, z: z + k * .21 })
+      }
+      for (const y of [4.65, 9.45, 15.7])
+        block(.15, 79.8, y, y + .13, 0xa7bdc3, { x: x - .19, z: 238 })
+    }
   }
   for (let i = 0; i < 8; i++) {
     const x = -72 + bay * i
@@ -174,6 +189,13 @@ export function addDailysPlace({ site, point, triangle, paint, block, beam, disk
   block(9, 24, 0.55, 4.7, glass, { x: -77, z: 186, bevel: 1.8 })
   block(12, 27, 4.7, 5.55, white, { x: -77, z: 186, bevel: 2 })
   for (let z = 176; z <= 196; z += 4) block(0.55, 0.46, 0.65, 4.7, navy, { x: -81.5, z })
+  block(.24, 22.4, 4.4, 4.71, teal, { x: -82.84, z: 186 })
+  for (let z = 178; z <= 194; z += 4) {
+    block(.17, 3.55, .48, 1.56, steel, { x: -81.55, z })
+    block(.85, 3.6, 1.56, 1.68, white, { x: -81.84, z })
+    block(.26, 3.49, 3.57, 4.22, navy, { x: -81.59, z })
+    block(.21, 3.2, 3.59, 3.71, 0xffe690, { x: -81.68, z })
+  }
   block(20, 98, 0, 0.48, sandstone, { x: -82, z: 205, bevel: 6 })
   for (const z of [166, 204, 228, 245]) {
     disk(-87, z, 3.1, 0.48, 1.03, white, 12)
@@ -188,5 +210,107 @@ export function addDailysPlace({ site, point, triangle, paint, block, beam, disk
     const x = -68 + i * 14
     disk(x, 287, 0.19, 0.1, 4.3, steel, 6)
     disk(x, 287, 0.52, 4.3, 4.97, white, 6)
+  }
+  southwestGate(kit)
+}
+
+// Grand Staircase One opened at the southwest corner in October 2025.
+// The team photos show pale concrete, white rails and open, curved galleries.
+// https://www.jaguars.com/news/k000524-jaguars-unveil-stadium-of-the-future-grand-staircase-one
+// https://www.jaguars.com/video/gate-1-to-grand-staircase-one-walk-through
+function southwestGate({ site, point, triangle, paint, block, beam, both, sign, wall, cap }) {
+  const white = 0xeff3f0, teal = 0x006778, ink = 0x152b35, cement = 0xb7b7af
+
+  // Continue the open circulation decks around the bowl to the sideline.
+  // The upper fascia stops below the south video board.
+  const arc = (i, r, y) => {
+    const a = .335 + i * .099
+    return [-15 - r * Math.cos(a), y, 45 + r * Math.sin(a)]
+  }
+  const strip = (i, r, h, w, d, color) => {
+    const lo = r - w / 2, hi = r + w / 2
+    const section = y => [[i, lo], [i + 1, lo], [i + 1, hi], [i, hi]].map(([k, radius]) =>
+      point(...arc(k, radius, y)))
+    const bottom = section(h - d / 2), top = section(h + d / 2)
+    wall(bottom, top, color)
+    cap(top, color)
+    cap(bottom.reverse(), color)
+  }
+  for (let i = 0; i < 8; i++) {
+    beam(arc(i, 80, 0), arc(i, 80, 21.6), 1.28, 1.1, cement)
+    for (const floor of [7.2, 14.4, 21.6]) {
+      strip(i, 78.8, floor - .48, 12.4, .96, cement)
+      strip(i, 84.94, floor - .24, .54, .72, white)
+      strip(i, 84.86, floor - .63, .32, .12, ink)
+      if (floor > 8 || i >= 4) {
+        strip(i, 84.7, floor + .5, .3, .92, 0x285671)
+        strip(i, 84.7, floor + 1.02, .35, .14, white)
+      }
+      if (floor < 21) strip(i, 83, floor - 1.06, .23, .21, 0xffe690)
+    }
+  }
+
+  // Local Z points down the station walk. The steps fit between the
+  // concourse and the existing stair landing at the east edge of the stop.
+  site(30.325 - 183 / 110900, -81.66 + 2077 / 96150, 0, 1.26)
+  block(35, 27, 0, .14, 0xccc5b4, { z: 8.5, bevel: 3 })
+  block(23, 5, 0, 7.24, cement, { z: -1.8 })
+  const rise = (7.2 - .14) / 36, tread = .34, run = 12 * tread
+  // Sweep just the exposed tread and riser faces along the whole width.
+  // Three flights with level intermediate rails and uninterrupted side walls.
+  const step = (z, y, nextZ, nextY, tint) => {
+    const a = point(-11, y, z), b = point(11, y, z),
+      c = point(11, nextY, nextZ), d = point(-11, nextY, nextZ)
+    paint.setHex(tint)
+    triangle(a, b, c)
+    triangle(a, c, d)
+  }
+  for (let flight = 0; flight < 3; flight++) {
+    const high = 7.2 - flight * 12 * rise, low = high - 12 * rise
+    const z = .7 + flight * (run + 1.52)
+    for (let j = 0; j < 12; j++) {
+      const front = z + (j + 1) * tread, y = high - j * rise
+      step(front, y - rise, front, y, 0x918e87)
+      step(front, y, front - tread, y, 0xd8d5cb)
+    }
+    if (flight < 2) block(22, 1.52, 0, low, cement, { z: z + run + .76 })
+    for (const side of both) {
+      const x = 11.18 * side
+      beam([x, high, z], [x, low, z + run], .4, .61, white)
+      block(.37, run, 0, low + .04, cement, { x, z: z + run / 2 })
+      paint.setHex(cement)
+      const p = (y, depth) => point(11.36 * side, y, depth)
+      const a = p(high, z), b = p(low, z), c = p(low, z + run)
+      if (side < 0) triangle(a, b, c)
+      else triangle(a, c, b)
+    }
+    for (let i = -4; i <= 4; i++) {
+      const x = i * 2.75
+      beam([x, high + 1.1, z], [x, low + 1.1, z + run], .095, .105, white)
+      if (flight < 2) beam([x, low + 1.1, z + run], [x, low + 1.1, z + run + 1.52], .095, .105, white)
+      for (const t of [0, .5, 1]) {
+        const y = high - t * 12 * rise
+        block(.096, .096, y - .15, y + 1.12, white, { x, z: z + t * run })
+      }
+    }
+  }
+  // Paired entry markers leave the view up the central handrail clear.
+  for (const side of both) {
+    const x = side * 13.55, z = 10
+    block(4.2, 1.45, .14, 8.6, ink, { x, z, bevel: .24 })
+    block(3.92, .21, 1.18, 8.38, teal, { x, z: z + .78 })
+    block(4, .29, 1.05, 1.26, 0xd4ac53, { x, z: z + .78 })
+    block(4.16, 1.4, 8.6, 8.75, 0xe7f2f4, { x, z })
+    if (side < 0) {
+      sign('JAGUARS', x, 5.95, z + .93, 3.48, 2.65, 0, white)
+    } else {
+      sign('GATE', x, 7.3, z + .93, 3.3, .97, 0, white)
+      sign('1', x, 4.3, z + .93, 2.8, 5.5, 0, white)
+    }
+    for (let i = 0; i < 4; i++) {
+      const u = side * (4.6 + 2.35 * i)
+      block(.34, .34, .14, 1.22, ink, { x: u, z: 20 })
+      block(.36, .36, .98, 1.09, white, { x: u, z: 20 })
+    }
   }
 }

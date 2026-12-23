@@ -38,7 +38,7 @@ const chrome = 0xe6e4cd,
 // Keep the same footprint and silhouette in either level of detail. All the
 // trim, glass and wheels share the body's material and its instance matrix.
 export function vehicle([type, enamel], detail = true) {
-  return miniature(type + enamel + (detail ? '-near' : '-far'), ({ walls, cap, quad, box, beam }) => {
+  return miniature(type + enamel + (detail ? '-near' : '-far'), ({ walls, cap, quad, box }) => {
     const [l, w, belt, top, r, axle, back, front, rearPost, frontPost] = profiles[type]
     const roadster = type === 'convertible',
       pickup = type === 'pickup',
@@ -194,31 +194,6 @@ export function vehicle([type, enamel], detail = true) {
       }
     }
 
-    function driver() {
-      // The driver's left side is -Z when facing forward along +X.
-      const seat = -0.61
-      const section = (y, x, r) =>
-        ring(x - r, x + r, belt + y, r, r * 0.81, 1).map(([x, y, z]) => [x, y, z + seat])
-      const skin = 0xca8152,
-        shirt = 0xf7dc93,
-        hair = 0x482f2b
-      const shoulder = section(0.49, -0.04, 0.248)
-      const chin = section(0.47, 0.016, 0.15)
-      const brow = section(0.77, 0.032, 0.19)
-      const crown = section(0.904, -0.004, 0.135)
-      walls(section(0.025, 0, 0.32), shoulder, shirt)
-      cap(shoulder, shirt)
-      walls(chin, brow, skin)
-      walls(brow, crown, hair)
-      cap(crown, hair)
-      box(0.49, belt + 0.34, seat, 0.072, 0.089, 0.61, rubber)
-      for (const s of faces) {
-        const z = seat + s * 0.253
-        beam(0, belt + 0.4, 0.24, belt + 0.29, z, 0.155, 0.137, shirt)
-        beam(0.19, belt + 0.3, 0.5, belt + 0.35, z, 0.096, 0.107, skin)
-      }
-    }
-
     // The roadster's windshield is a narrow hoop visible from either side.
     function cockpit() {
       cap(ring(back, front, belt + 0.018, lowW, 0.35), rubber)
@@ -256,7 +231,7 @@ export function vehicle([type, enamel], detail = true) {
           0x86b4b6,
         )
         box(0.95, belt + 0.11, 0, 0.38, 0.2, 2.25, 0x734b35)
-        driver()
+        box(0.49, belt + 0.34, -0.61, 0.072, 0.089, 0.61, rubber)
       }
       box(frontPost, top, 0, 0.09, 0.075, (lowW - 0.17) * 2, chrome)
       box(-1.47, belt + 0.13, 0, 0.37, 0.21, 2.17, 0xf9c783)

@@ -1,12 +1,13 @@
 // Run with node scripts/landmark-footprints.mjs after editing the hand-built city.
 // Bake the roof outlines once so route surveys (including the 2D renderer) don't
 // need to construct a second Three.js scene or use exclusion circles as buildings.
-import { writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { Color, Scene } from 'three'
 import { addLandmarks } from '../src/landmarks.js'
 
 const scene = new Scene()
-const exclusions = addLandmarks(scene)
+const { buildings } = JSON.parse(await readFile(new URL('../public/geo.json', import.meta.url)))
+const exclusions = addLandmarks(scene, null, buildings)
 const scale = 2 // half-metre cells
 const stride = 200000 // wider than the map, including negative coordinates
 const key = (x, z) => x + z * stride

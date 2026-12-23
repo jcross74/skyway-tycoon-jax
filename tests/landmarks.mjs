@@ -31,6 +31,14 @@ try {
     for (const { id } of sights) {
       await page.evaluate((id) => (location.hash = 'landmark/' + id), id)
       await check(id)
+      if (compat) {
+        const [station, index] = sights.find(site => site.id === id).print || []
+        if (station) {
+          const photo = page.locator('#arrivalPrint img[src$="/' + station + '-' + index + '.webp"]')
+          await photo.waitFor({ state: 'visible' })
+          assert.ok(await photo.evaluate(img => img.complete && img.naturalWidth > 0))
+        }
+      }
       if (capture) {
         await page.waitForTimeout(compat ? 850 : 250)
         await page.screenshot({ path: capture + '/' + (compat ? 'compat-' : 'game-') + id + '.png' })

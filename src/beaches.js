@@ -1,3 +1,5 @@
+import { parkedCar } from './parked-cars.js'
+
 // The local x axis points seaward. Endpoints and the hotel and shop footprints
 // follow the same OSM extract as the station planner.
 export function addBeaches(kit) {
@@ -96,8 +98,7 @@ export function addBeaches(kit) {
     for (let i = 0; i < 15; i++)
       if ((i + side) % 3) {
         const z = i * 5.4 - 84.3
-        box(x, z, 4.8, 2, 0.3, 1, [0x414d64, white, 0xbc4835, blue][(i + side + 2) % 4], 0.28)
-        box(x, z, 2.75, 1.9, 1.3, 0.7, 0x416071, 0.22)
+        parkedCar(kit, x, z, .25, side > 0 ? 0 : Math.PI, [0x414d64, white, 0xbc4835, blue][(i + side + 2) % 4])
       }
     for (let i = 1; i <= 8; i++) {
       const z = side * i * 16

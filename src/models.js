@@ -214,8 +214,8 @@ export function makeTrain(scene, world, number = 102) {
   return { cars, model: new Group(), number }
 }
 
-export function openDoors(train, fraction) {
-  const frames = train.supporters ? cabinFrames : carFrames
+export function openDoors(train, fraction, occupied = !!train.supporters) {
+  const frames = occupied ? cabinFrames : carFrames
   const step = Math.round(fraction * doorSteps)
   // The two cabs face away from one another. The platform is on the
   // same physical side of both cars, hence opposite local door banks.

@@ -1,0 +1,21 @@
+#detailLoad {
+  position: fixed;
+  z-index: 16;
+  left: 50%;
+  bottom: calc(90px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  border-left: 4px solid #ffb44c;
+  background: #112e3af2;
+  color: #fff5db;
+  padding: 9px 18px;
+  font:
+    600 16px/1.2 'Barlow Condensed',
+    sans-serif;
+  pointer-events: none;
+  box-shadow: 0 4px 18px #0a192340;
+}
+@media (max-width: 720px) {
+  #cameraBar [data-action='lens'] {
+    display: none;
+  }
+}

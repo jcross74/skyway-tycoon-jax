@@ -1,11 +1,14 @@
 import test, { before } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { Group } from 'three'
+import { Group, Vector3 } from 'three'
+import { commuterMesh, readCommuter } from '../src/commuter.js'
+import { jerseyModels } from '../src/hd-jerseys.js'
+import { stationSize } from '../src/commuter-motion.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { loadFleet, makeTrain, miniature, openDoors } from '../src/models.js'
-import { buildTrainFan, fanOutfits } from '../src/riders.js'
-import { cheerFrame, updateTrainFans } from '../src/trainFans.js'
+import { loadFleet, makeTrain, openDoors } from '../src/models.js'
+import { fanJerseys, fanOutfits } from '../src/riders.js'
+import { cheerAmount, updateTrainFans } from '../src/trainFans.js'
 import { stationFlow, updatePassengers } from '../src/passengers.js'
 import { stadiumArrival, stadiumView } from '../src/ride.js'
 import { platformDelay } from '../src/intercom.js'
@@ -29,6 +32,11 @@ function service(next) {
 }
 
 const cue = elapsed => ({ elapsed, duration: 3.65 })
+
+test('both jersey sizes use the six game-day numbers and team teal', () => {
+  assert.deepEqual(fanJerseys.map(j => j.number), [11, 12, 16, 23, 41, 44])
+  assert.deepEqual(fanJerseys.filter(j => j.color === 0x006778).map(j => j.number), [11, 23, 44])
+})
 
 test('the first pregame approach has a full announcement window from either end of a line', () => {
   const site = proposals.find(stop => stop.id === 'stadium')
@@ -111,7 +119,6 @@ test('only waiting EverBank supporters raise their arms and keep their place in 
     ridership: { byStop: { stadium: 4900, arena: 2800 }, fansByStop: { stadium: 2850, arena: 900 } },
   }
   updatePassengers(w)
-  const initial = w.walkers.map(walker => walker.children[0].geometry)
   const positions = w.walkers.map(walker => walker.position.clone())
   const expected = []
   for (const [id, station] of stations) {
@@ -121,7 +128,7 @@ test('only waiting EverBank supporters raise their arms and keep their place in 
     })
   }
   assert.ok(w.platformFans.some(person => person.z < 0) && w.platformFans.some(person => person.z > 0))
-  const changed = () => w.walkers.map((walker, i) => walker.children[0].geometry !== initial[i])
+  const changed = () => w.walkers.map(walker => walker.userData.motion.cheer > 0)
   const run = time => updateTrainFans(w, true, train, time == null ? null : cue(time))
   run(platformDelay)
   assert.ok(!changed().some(Boolean))
@@ -130,21 +137,12 @@ test('only waiting EverBank supporters raise their arms and keep their place in 
   assert.ok(joining > 0 && joining < w.platformFans.length, 'the response travels along the platform')
   run(1.34)
   assert.deepEqual(changed(), expected)
+  assert.ok(train.supporters.every(mesh => mesh.userData.cheer > 0.5))
   assert.equal(w.fanShot, null, 'station view stays on the platform')
-  for (const { walker, idle } of w.platformFans) {
-    const raised = walker.children[0].geometry
-    idle.computeBoundingBox()
-    raised.computeBoundingBox()
-    assert.equal(raised.boundingBox.min.y, idle.boundingBox.min.y)
-    const high = new Set()
-    const p = raised.attributes.position
-    for (let i = 0; i < p.count; i++) {
-      if (p.getY(i) > idle.boundingBox.max.y) high.add(Math.sign(p.getX(i)))
-    }
-    assert.deepEqual(high, new Set([-1, 1]))
-  }
   run(null)
   assert.ok(!changed().some(Boolean))
+  assert.ok(w.walkers.every(walker => walker.userData.motion.cheer === 0))
+  assert.ok(train.supporters.every(mesh => mesh.userData.cheer === 0))
   w.reduce = true
   run(1.34)
   assert.ok(!changed().some(Boolean))
@@ -202,54 +200,52 @@ test('the tracked EverBank train reacts only to the crowd, with a separate camer
   const run = time => updateTrainFans(w, true, train, time == null ? null : cue(time))
   run(-1)
   assert.ok(w.fanShot.amount > 0 && w.fanShot.amount < 1)
-  const idle = train.supporters[0].geometry
-  assert.equal(cheerFrame(cue(-0.2), 0), 0)
-  assert.ok(cheerFrame(cue(0.14), 0) > cheerFrame(cue(0.14), 1))
+  const idle = train.supporters[0].userData.cheer
+  assert.equal(cheerAmount(cue(-0.2), 0), 0)
+  assert.ok(cheerAmount(cue(0.14), 0) > cheerAmount(cue(0.14), 1))
   run(0.61)
-  const raised = train.supporters[0].geometry
+  const raised = train.supporters[0].userData.cheer
   assert.notEqual(raised, idle)
   assert.equal(w.fanShot.amount, 1)
   assert.equal(w.fanShot.board, 0)
-  assert.ok(other.supporters.every(mesh => mesh.geometry === idle))
+  assert.ok(other.supporters.every(mesh => mesh.userData.cheer === idle))
   run(0.61)
-  assert.equal(train.supporters[0].geometry, raised, 'pause holds the pose')
+  assert.equal(train.supporters[0].userData.cheer, raised, 'pause holds the pose')
   run(2.9)
   assert.ok(w.fanShot.board > 0)
   run(null)
   assert.equal(w.fanShot, null)
-  assert.ok(train.supporters.every(mesh => mesh.geometry === idle))
+  assert.ok(train.supporters.every(mesh => mesh.userData.cheer === idle))
   w.reduce = true
   run(0.61)
   assert.equal(w.fanShot, null)
-  assert.ok(train.supporters.every(mesh => mesh.geometry === idle))
+  assert.ok(train.supporters.every(mesh => mesh.userData.cheer === idle))
   w.reduce = false
   w.fallback = true
   run(0.61)
   assert.equal(w.fanShot, null)
-  assert.equal(train.supporters[0].geometry, raised)
+  assert.equal(train.supporters[0].userData.cheer, raised)
   w.scale = 0.5
   run(0.63)
   assert.equal(train.supporters, null)
 })
 
-test('each jersey pose keeps both fists inside its window and raises them above the head', () => {
-  for (const outfit of fanOutfits) {
-    for (const side of [-1, 1]) {
-      for (const lift of [0, 0.25, 0.5, 0.75, 1]) {
-        const model = miniature([outfit, side, lift].join(':'), p => buildTrainFan(p, outfit, 0, side, lift))
-        const geometry = model.children[0].geometry
-        geometry.computeBoundingBox()
-        const { min, max } = geometry.boundingBox
-        assert.ok(Math.max(-min.x, max.x) < 1.48)
-        assert.ok(Math.max(-min.z, max.z) < 3.6)
-        assert.ok(max.y < 7)
-        const p = geometry.attributes.position
-        const high = new Set()
-        for (let i = 0; i < p.count; i++) {
-          if (p.getY(i) > 6.1) high.add(Math.sign(p.getX(i)))
-        }
-        if (lift === 0) assert.equal(high.size, 0)
-        if (lift === 1) assert.deepEqual(high, new Set([-1, 1]))
+test('each compact jersey stays behind the glass with both fists visible on the chant', async () => {
+  const v = new Vector3()
+  for (const name of jerseyModels) {
+    const bytes = await readFile(new URL('../public/commuters/' + name + '.lod.bin', import.meta.url))
+    const model = readCommuter(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length))
+    const actor = commuterMesh(model, true)
+    for (const cheer of [0, 0.25, 0.5, 0.75, 1]) {
+      const sides = actor.userData.pose({ phase: 0, stride: 0, slope: 0, cabin: true, time: 0, cheer })
+      for (let i = 0; i < model.geometry.attributes.position.count; i++) {
+        actor.getVertexPosition(i, v).multiplyScalar(stationSize)
+        assert.ok(Math.abs(v.x) < 1.48, name)
+        assert.ok(v.z + 2.48 < 3.53, name)
+        assert.ok(v.y + 2.35 < 7, name)
+      }
+      if (cheer === 1) for (const side of sides) {
+        assert.ok(side.hand.position.y > 1.72, name)
       }
     }
   }

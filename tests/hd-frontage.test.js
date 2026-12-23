@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import * as T from 'three'
+import { cityBlocks } from '../src/city.js'
+import { frontage } from '../src/hd-frontage.js'
+import { pane, sign } from '../src/hd-shopfronts.js'
+import { supportSite } from '../src/support-site.js'
+import { footprintIndex } from '../src/footprints.js'
+
+function canvas() {
+  const noop = () => {}
+  const c = {
+    save: noop,
+    restore: noop,
+    translate: noop,
+    rotate: noop,
+    scale: noop,
+    fillRect: noop,
+    beginPath: noop,
+    arc: noop,
+    rect: noop,
+    ellipse: noop,
+    fill: noop,
+    fillText: noop,
+    clip: noop,
+    measureText: () => ({ width: 680 }),
+    createRadialGradient: () => ({ addColorStop: noop }),
+  }
+  return { getContext: () => c }
+}
+
+test('street facades align to the road and respect cutaways independently of passenger rendering', (t) => {
+  const previous = globalThis.document
+  globalThis.document = { createElement: canvas }
+  t.after(() => {
+    if (previous) globalThis.document = previous
+    else delete globalThis.document
+  })
+  const scene = new T.Scene()
+  scene.userData.windowLight = { value: 0.36 }
+  scene.userData.cityReflection = new T.Texture()
+  const geo = {
+    buildings: [
+      [
+        21,
+        [
+          [0, 0],
+          [65, 0],
+          [65, -20],
+          [0, -20],
+        ],
+      ],
+    ],
+    roads: [
+      [
+        'secondary',
+        false,
+        [
+          [-12, 11.8],
+          [85, 11.8],
+        ],
+      ],
+    ],
+  }
+  cityBlocks(scene, geo, () => false, [], new T.MeshLambertMaterial())
+  const camera = new T.PerspectiveCamera(60, 1.8, 0.1, 1400)
+  camera.position.set(34, 5, 28)
+  camera.lookAt(32, 2, 0)
+  const planner = { supportSite: supportSite(geo.roads, footprintIndex(geo.buildings)) }
+  const world = { scene, planner, clock: 0, scale: 24 }
+  const update = frontage(world, geo)
+  update(camera)
+  const mesh = scene.getObjectByName('Street elevations')
+  const { position, shop } = mesh.geometry.attributes
+  const shader = { ...T.ShaderLib.lambert, uniforms: {} }
+  mesh.material.onBeforeCompile(shader)
+  assert.equal(shader.uniforms.shopNight, scene.userData.windowLight)
+  assert.equal(shader.uniforms.shopSky.value, scene.userData.cityReflection)
+  assert.equal(shop.count, position.count)
+  let signs = 0,
+    windows = 0
+  for (let i = 0; i < position.count; i++) {
+    assert.ok(position.getZ(i) < 11.8 - 8, 'Canopies must stop short of the traffic lane')
+    if (shop.getZ(i) === sign) signs++
+    if (shop.getZ(i) === pane) windows++
+  }
+  assert.equal(signs, 4 * 4)
+  assert.equal(windows, 4 * 12)
+  const { record } = scene.userData.blocks[0]
+  const original = mesh.geometry.index.array.slice()
+  record.geometry.attributes.position.setY(record.first, -1)
+  update(camera)
+  assert.ok(mesh.geometry.index.array.every((v) => v === 0))
+  record.geometry.attributes.position.setY(record.first, 0)
+  update(camera)
+  assert.deepEqual(mesh.geometry.index.array, original)
+  update(null)
+  assert.equal(mesh.parent.visible, false)
+})

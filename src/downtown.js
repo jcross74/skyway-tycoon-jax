@@ -1,8 +1,10 @@
+import { addVisitorSite } from './hd-visitors.js'
 import { addTheatreEntrance } from './florida-theatre.js'
 
 // Local footprints follow the two narrow lots along East Bay and East Forsyth.
 // https://www.sipontheroof.com/  https://digitalcommons.unf.edu/historical_architecture_main/28/
-export function addDowntown({ site, block, sign, disk, beam, both, palm, lamp, scene }) {
+export function addDowntown(kit) {
+  const { site, point, block, sign, disk, beam, both, palm, lamp, scene } = kit
   const cream = 0xfff1cd,
     stone = 0xf2c58d,
     brick = 0xc46640,
@@ -15,14 +17,11 @@ export function addDowntown({ site, block, sign, disk, beam, both, palm, lamp, s
 
   // SIP above Decca Live. Recess the roof pavilion so the tables still have
   // a clear sight line down the block and towards the St. Johns River.
-  // Keep the historic brick street wall low on either side. This preserves
-  // the roof view and replaces two over-height procedural neighbors.
+  // The west neighbor is Hutchinson–Suddath in bay-elbow.js.
   site(30.32543, -81.6532, 8)
   site(30.325537, -81.653601, 19, 0.245)
-  for (const [x, width, height, tint] of [
-    [-16, 15.8, 12, 0xb4704b],
-    [38.8, 61.5, 11, 0xc58464],
-  ]) {
+  {
+    const x = 38.8, width = 61.5, height = 11, tint = 0xc58464
     block(width, 29.4, 0, height, tint, { x })
     block(width, 29.6, height, height + 0.41, cream, { x })
     block(width - 1.2, 28.2, height + 0.41, height + 0.58, 0x816f64, { x })
@@ -95,22 +94,16 @@ export function addDowntown({ site, block, sign, disk, beam, both, palm, lamp, s
     }
     palm(side * 5.8, 13, 14.3, 3.8)
   }
-  // Small groups at the tables and the bar.
-  for (const [x, z, shirt, seated] of [
-    [-3.6, 4.9, 0x418ec6, true],
-    [-4.9, 1.65, 0xffdfca, true],
-    [4.6, 7.19, 0xeb965b, true],
-    [4.25, 10.45, 0xf0ebd0, true],
-    [0.6, 0.52, 0x358987, false],
-    [2, 0.6, 0xc85a51, false],
-    [-1, -2.71, 0xece5d8, false],
-  ]) {
-    const y = seated ? 14.84 : 15.09
-    if (!seated) for (const i of both) block(0.19, 0.29, 14.3, y, navy, { x: x + i * 0.13, z })
-    block(0.54, 0.37, y, y + 0.73, shirt, { x, z, bevel: 0.1 })
-    disk(x, z, 0.214, y + 0.73, y + 1.11, x < 0 ? 0xbf794d : 0xe2a47e, 8)
-    disk(x, z, 0.23, y + 1.04, y + 1.2, x > 2 ? 0x81412c : navy, 8)
-  }
+  // Stand along the open sides of the cocktail tables and behind the stools.
+  addVisitorSite(kit, 'SIP rooftop guests', point(0, 0, 17), [
+    [-2.76, 3.72, -1.88, 1],
+    [-2.83, 2.75, -1.05, 11],
+    [2.74, 8.28, 1.12, 4],
+    [2.81, 9.32, 2.08, 8],
+    [0.6, 0.62, 2.6, 3],
+    [2, 0.64, -2.55, 6],
+    [-1.38, 0.54, 3.0, 2],
+  ].map(([x, z, yaw, outfit]) => ({ x, z, y: 14.3, yaw, outfit })))
   block(15.3, 0.43, 14.3, 15.68, metal, { z: 14.75 })
   block(9, 0.55, 14.5, 17.73, teal, { z: 14.77 })
   sign('S I P', 0, 16.13, 15.08, 8.9, 3.1, 0, cream, 0x066565)
@@ -164,11 +157,22 @@ export function addDowntown({ site, block, sign, disk, beam, both, palm, lamp, s
     }
   }
   block(88, 41, 8, 101, glass)
+  // One full-height mullion per bay behind the fifteen projecting sills.
+  // The limestone end walls wrap the corners and leave a narrow window stack.
+  for (let i = -10; i <= 10; i++) block(0.42, 41.5, 8, 101, metal, { x: 4.1 * i })
+  for (const side of both) {
+    const x = side * 44.2
+    block(1.5, 25.8, 8, 101, cream, { x, z: -8.3 })
+    block(1.5, 9.8, 8, 101, cream, { x, z: 16.3 })
+    block(0.6, 0.45, 8, 101, metal, { x, z: 8 })
+    for (const z of [-16, -11, -6, -1, 16])
+      block(0.25, 0.28, 8, 101, 0xd9c296, { x: side * 44.9, z })
+  }
   for (let floor = 0; floor < 15; floor++) {
     const y = 8 + floor * 6.2
     block(89, 42, y + 4.79, y + 6.2, cream)
+    block(89.2, 42.15, y + 4.52, y + 4.79, metal)
     for (let i = -10; i <= 10; i++) {
-      block(0.42, 41.5, y, y + 4.79, metal, { x: 4.1 * i })
       for (const side of both)
         if ((i * 207 + floor * 73 + side * 13 + 3000) % 17 < 7)
           block(3.19, 0.095, y + 0.6, y + 4.28, (floor + i) % 3 ? 0x76a2a4 : 0x669894, {
@@ -182,6 +186,7 @@ export function addDowntown({ site, block, sign, disk, beam, both, palm, lamp, s
   block(87.5, 40, 103, 103.28, 0xd9c296)
   block(47, 23, 103.25, 109, metal)
   block(47.5, 23.45, 108.7, 109.3, cream)
+  for (let i = 0; i < 5; i++) block(47.25, 23.34, 103.62 + i, 103.96 + i, 0x7eaeb6)
   for (const i of both) {
     const z = i * 21.8
     block(54, 2.3, 89.8, 103, navy, { z })

@@ -4,7 +4,7 @@ import { newGame, metrics, proposals, survey } from '../src/game.js'
 import { makeService, linesFor, servicePose } from '../src/world.js'
 import { stationFlow, openHalf } from '../src/passengers.js'
 import { fanOutfits } from '../src/riders.js'
-import { platformHeight } from '../src/platform.js'
+import { platformHeight, flightLength } from '../src/platform.js'
 
 // A 1,600-rider stop uses one passenger per doorway in each direction.
 function people(flow, clock, opening = null, daily = 1600, fans = 0) {
@@ -70,20 +70,27 @@ test('riders use separate lanes on both flights at both entrances and queue for 
       const side = Math.sign(z)
       const upper = y > platformHeight / 2
       seen.add([side, slope, upper].join('/'))
-      const start = upper ? -31 : -11
-      const f = (x * side - start) / 16
+      // Both flights meet at the return landing. The lower flight
+      // runs back under the entrance side of the station.
+      const f = (x * side + 31) / flightLength
       assert.ok(f >= -1e-6 && f <= 1 + 1e-6)
-      assert.ok(Math.abs(y - (((upper ? 2 : 1) - f) * platformHeight) / 2) < 1e-6)
-      assert.ok(slope > 0 ? Math.abs(z) < 19 : Math.abs(z) > 19)
+      assert.ok(Math.abs(y - ((upper ? 2 - f : f) * platformHeight) / 2) < 1e-6)
+      assert.equal(Math.abs(z), upper ? (slope > 0 ? 17.25 : 18.95) : slope > 0 ? 22.75 : 21.05)
       assert.ok(phase >= 0 && phase < 1)
     }
   }
   assert.equal(seen.size, 8)
   const queue = people(flow, 60)
-  assert.equal(queue.filter((p) => p.role === 'waiting').length, 16)
+  // The return flight is longer. The first row must still be ready for
+  // a one-minute headway, with the second row walking up behind them.
+  assert.equal(queue.filter((p) => p.role === 'waiting').length, 8)
+  assert.equal(queue.filter((p) => p.role === 'approach').length, 8)
   const boarding = people(flow, 63.4, 60)
   assert.deepEqual(people(flow, 63.4, 60), boarding)
   assert.equal(boarding.filter((p) => p.role === 'board').length, 8)
+  const longerWait = stationFlow(0)
+  people(longerWait, 0, 0)
+  assert.equal(people(longerWait, 85).filter((p) => p.role === 'waiting').length, 16)
 })
 
 test('a reassigned train never leaves a queue boarding empty track', () => {

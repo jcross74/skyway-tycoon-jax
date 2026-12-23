@@ -9,6 +9,7 @@ import { roadWidths } from '../src/road-widths.js'
 import { cityPlanner } from '../src/routing.js'
 import { supportSite } from '../src/support-site.js'
 import { crossheadLimits, terminalPaths, viaduct } from '../src/viaduct.js'
+import { makeService, servicePose } from '../src/world.js'
 import { geo, isWater } from './shoreline.js'
 
 // Independent of the support planner's tiles and distance checks. Project
@@ -95,6 +96,37 @@ test('a two-track viaduct spans a divided road, a bridge ramp and a cross street
   assert.equal(checkClearances(roads)(tunnel), 0)
   assert.equal(tunnel.userData.alignment.length, 0)
   tunnel.dispose()
+})
+
+test('tunnel platforms carry both trains on short guide beams without a surface line between stops', (t) => {
+  const city = {
+    stops: [...stops, { id: 'c', x: 800, z: 0 }],
+    edges: [{ ...edge, type: 'tunnel' }, { ...edge, a: 'c', b: 'b', type: 'tunnel' }],
+  }
+  const service = makeService(city, ['a', 'b', 'c'])
+  const deck = viaduct(new Group(), city)
+  t.after(() => deck.dispose())
+  const track = deck.getObjectByName('Skyway guideway')
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 1)
+  for (const [id, time] of service.stops) {
+    for (const clock of [time, 2 * service.time - time]) {
+      const pose = servicePose(service, clock)
+      assert.equal(pose.stop, id)
+      assert.equal(pose.hidden, false)
+      for (const { x, z, yaw } of pose.cars) {
+        for (const d of [-9.4 * railScale, 9.4 * railScale]) {
+          ray.ray.origin.set(x + d * Math.cos(yaw), 24, z - d * Math.sin(yaw))
+          assert.ok(ray.intersectObject(track).length, 'unsupported tunnel train at ' + id)
+        }
+      }
+    }
+  }
+  assert.equal(deck.userData.berths.length, 3)
+  assert.equal(deck.userData.supports.length, 0)
+  for (const x of [200, 600]) {
+    ray.ray.origin.set(x, 24, laneCenter)
+    assert.equal(ray.intersectObject(track).length, 0)
+  }
 })
 
 test('the Acosta median clears both trains and all six elevated road lanes, including the ramps', () => {

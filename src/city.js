@@ -2,6 +2,8 @@ import { terrainBounds, waterAt } from './mapExtent.js'
 import * as T from 'three'
 import { streetDetail, groundRoads as filterRoads } from './streets.js'
 import { roadWidths as roads } from './road-widths.js'
+import { appendRoof, hipRoof, wallElevation } from './city-roofs.js'
+import { cityMaterials, splitDistricts } from './city-facades.js'
 import { addLandmarks, palmCrown } from './landmarks.js'
 import { addBridges } from './bridges.js'
 import { connections, pathFor } from './game.js'
@@ -148,6 +150,10 @@ function terrain(scene, geo, res) {
     ctx.stroke()
   }
   for (const [, points] of geo.buildings) {
+    // The survey includes both moored hulls at Navy Pier as buildings.
+    // Painting their foundations would turn the berth into dry land.
+    const [x,z] = points[0]
+    if (x > 865 && x < 930 && z > 155 && z < 302 && wet(x,z)) continue
     mask.beginPath()
     line(mask, points, true)
     mask.lineWidth = 8
@@ -174,7 +180,7 @@ function terrain(scene, geo, res) {
 }
 
 // Partitions keep the renderer from processing the entire metro area at street level.
-function instances(scene, geometry, records, material = lambert) {
+function instances(scene, geometry, records, material = lambert, treeKind) {
   const grid = new Map()
   for (const rec of records) {
     const [x, , z] = rec
@@ -194,6 +200,10 @@ function instances(scene, geometry, records, material = lambert) {
       if (building) (building.roofs ??= []).push({ obj, i, y })
     })
     obj.castShadow = obj.receiveShadow = true
+    if (treeKind) {
+      obj.userData.treeKind = treeKind
+      ;(scene.userData.treeBatches ??= []).push(obj)
+    }
     scene.add(obj)
   }
 }
@@ -208,7 +218,7 @@ function plantCanopies(scene, leafy, palms) {
   }
   oak.setAttribute('color', new T.Float32BufferAttribute(color, 3))
   const leaves = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true })
-  instances(scene, oak, leafy, leaves)
+  instances(scene, oak, leafy, leaves, 'oak')
 
   const crown = new T.BufferGeometry()
   const pos = []
@@ -223,67 +233,11 @@ function plantCanopies(scene, leafy, palms) {
   crown.computeVertexNormals()
   const fronds = leaves.clone()
   fronds.side = T.DoubleSide
-  instances(scene, crown, palms, fronds)
-}
-
-function windowMaterial(scene) {
-  const light = (scene.userData.windowLight = { value: 0 })
-  const facade = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: T.DoubleSide })
-  // The signed bay count distinguishes ribbon glazing from punched openings.
-  // Pass the fraction of the wall height without another citywide vertex buffer.
-  facade.onBeforeCompile = (shader) => {
-    shader.uniforms.uWindowLight = light
-    shader.vertexShader =
-      'varying vec4 vFacade;\n' +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\nvFacade=vec4(uv,step(.5,uv.y),position.y);',
-      )
-    shader.fragmentShader =
-      'uniform float uWindowLight; varying vec4 vFacade;\n' +
-      shader.fragmentShader.replace(
-        '#include <color_fragment>',
-        `
-    #include <color_fragment>
-    if(vFacade.y>=0.0) {
-      vec2 p=abs(vFacade.xy);
-      bool ribbon=vFacade.x<0.;
-      vec2 halfPane=ribbon ? vec2(.47,.327) : vec2(.264,.299);
-      vec2 f=max(fwidth(p),vec2(.001));
-      float pixel=max(f.x,f.y);
-      vec2 local=fract(p)-.5;
-      vec2 pane=1.-smoothstep(halfPane-.45*f,halfPane+.45*f,abs(local));
-      // Fade unresolved panes to their average coverage in the regional map.
-      float farView=smoothstep(.38,1.,pixel);
-      float windows=mix(pane.x*pane.y,4.*halfPane.x*halfPane.y,farView);
-      vec2 cell=fract(floor(p)*vec2(.1031,.11369)+diffuseColor.rg);
-      cell+=dot(cell,cell.yx+19.19);
-      float unit=fract(cell.x*cell.y);
-      vec3 ink=vec3(.012,.061,.124);
-      vec3 sky=ribbon ? vec3(.053,.355,.425) : vec3(.067,.229,.298);
-      vec3 glass=mix(ink,sky,vFacade.z*(.64+.36*unit));
-      float detail=1.-smoothstep(.04,.26,pixel);
-      // A dark lintel, central mullion and a narrow reflected strip of sky.
-      glass*=1.-detail*(.36*step(halfPane.y-.065,local.y)+.46*(1.-step(.021,abs(local.x))));
-      glass+=detail*vec3(.12,.18,.18)*(1.-smoothstep(.015,.045,abs(local.x+.13-local.y*.46)));
-      vec3 stone=diffuseColor.rgb;
-      float cornice=smoothstep(.925,.988,vFacade.z);
-      stone=mix(stone,vec3(1.,.856,.574),cornice*.8);
-      diffuseColor.rgb=mix(stone,glass,windows);
-      if (uWindowLight > 0.01) {
-        float glow=mix(step(.66,unit),.22,smoothstep(.24,.94,pixel));
-        totalEmissiveRadiance += uWindowLight*windows*glow*vec3(.88,.54,.21);
-      }
-      diffuseColor.rgb*=.72+.28*smoothstep(0.,13.,vFacade.w);
-    }`,
-      )
-  }
-
-  return facade
+  instances(scene, crown, palms, fronds, 'palm')
 }
 
 // Test a footprint against a rectangle oriented along a track or platform.
-// Each wall contributes six vertices, the first of which is a footprint corner.
+// Each indexed wall contributes four vertices, the first of which is a footprint corner.
 // Reuse that buffer instead of retaining a second copy of the city polygons.
 function intersects(building, cx, cz, ux, uz, halfLength, halfWidth) {
   if (building.radius) {
@@ -299,7 +253,7 @@ function intersects(building, cx, cz, ux, uz, halfLength, halfWidth) {
     pz,
     inside = false
   for (let i = 0; i <= corners; i++) {
-    const j = (first + (i % corners) * 6) * 3
+    const j = (first + (i % corners) * 4) * 3
     const dx = vertices[j] - cx,
       dz = vertices[j + 2] - cz
     const x = dx * ux + dz * uz,
@@ -324,12 +278,12 @@ function intersects(building, cx, cz, ux, uz, halfLength, halfWidth) {
 }
 
 function setCleared(building, hidden) {
-  const { geometry, first, last, height, roofs } = building
+  const { geometry, first, last, eaves, roofs } = building
   if (geometry) {
     if (!geometry.boundingSphere) geometry.computeBoundingSphere()
     const { position, uv } = geometry.attributes
-    // Facade UVs encode base (0), wall top (floor count), and roof (-1).
-    for (let i = first; i < last; i++) position.setY(i, hidden ? -1 : uv.getY(i) === 0 ? 0 : height)
+    // Negative V preserves each individual roof slope during a cutaway.
+    for (let i = first; i < last; i++) position.setY(i, hidden ? -1 : wallElevation(uv.getY(i), eaves))
     position.addUpdateRange(first * 3, (last - first) * 3)
     position.needsUpdate = true
   }
@@ -347,10 +301,10 @@ function clearanceIndex() {
   const grid = new Map()
   let cleared = new Set()
   const cell = (n) => Math.floor(n / 128)
-  // The entire map fits in fewer than 128 cells on each axis.
+  const stride = Math.ceil(width / 128) + 1
   function cells(left, top, right, bottom, visit) {
     for (let z = cell(top); z <= cell(bottom); z++)
-      for (let x = cell(left); x <= cell(right); x++) visit(z * 128 + x)
+      for (let x = cell(left); x <= cell(right); x++) visit(z * stride + x)
   }
   function register(record, ring) {
     let left = Infinity,
@@ -450,14 +404,15 @@ function clearanceIndex() {
   return { register, clearTracks }
 }
 
-function buildings(scene, geo, excluded, boxes) {
-  const facade = windowMaterial(scene)
+export function cityBlocks(scene, geo, excluded, boxes, facade) {
   const random = rnd(17)
+  const frontages = (scene.userData.blocks = [])
   const blocks = new Map()
   const { register, clearTracks } = clearanceIndex()
   for (const [h, ring] of geo.buildings) {
     let x = 0,
       z = 0,
+      winding = 0,
       max = 0,
       angle = 0
     for (let i = 0; i < ring.length; i++) {
@@ -465,6 +420,7 @@ function buildings(scene, geo, excluded, boxes) {
         [c, d] = ring[(i + 1) % ring.length]
       x += a
       z += b
+      winding += a * d - b * c
       const dist = (a - c) ** 2 + (b - d) ** 2
       if (dist > max) {
         max = dist
@@ -475,8 +431,9 @@ function buildings(scene, geo, excluded, boxes) {
     z /= ring.length
     if (excluded(x, z)) continue
     const key = Math.floor(x / 1100) + ':' + Math.floor(z / 1100)
-    if (!blocks.has(key)) blocks.set(key, { pos: [], col: [], uv: [], geometry: new T.BufferGeometry() })
-    const { pos, col, uv, geometry } = blocks.get(key)
+    if (!blocks.has(key))
+      blocks.set(key, { pos: [], col: [], uv: [], indices: [], geometry: new T.BufferGeometry() })
+    const { pos, col, uv, indices, geometry } = blocks.get(key)
     const first = pos.length / 3
     const urban = Math.max(
       0,
@@ -493,20 +450,22 @@ function buildings(scene, geo, excluded, boxes) {
         ? h * 1.38
         : Math.round((big ? 16 : 11) + random() * (big ? 22 : 11) + urban * (big ? 62 : 40) * random())
     const wall = pick(
-      [0xffe6b6, 0xf7c98f, 0xffefcf, 0xfff8dc, 0xffedca, 0xed9363, 0xf6b692, 0xbde0d6],
+      [0xe6d8c0, 0xc7b295, 0xd4d3cd, 0xf4f2e9, 0xe8e4d9, 0xb46f56, 0xe4b294, 0xaac1bd],
       random,
     )
     const roof = pick(
       big || height > 25
-        ? [0xf9d89e, 0xffefc9, 0xf6e8c9, 0xb6d3cd, 0xfff6de, 0xf4c29b]
-        : [0xf2a25c, 0xec7846, 0xc96642, 0xe47e51, 0x69a4a2, 0x588490, 0xffda93, 0xffebcb],
+        ? [0xbab7ac, 0xd3d6d4, 0xded5c6, 0x899fa4, 0xf3f0e9, 0xb79e86]
+        : [0xad6a47, 0xca734b, 0x706967, 0x8d6758, 0x66878a, 0x526271, 0x7e8487, 0xb6b3ae],
       random,
     )
-    const floors = Math.max(1, Math.round(height / 6.2))
-    const ribbon = height > 32 && (roof === 0xb6d3cd || roof === 0xfff6de || roof === 0xffefc9)
+    const hip = !big && urban < 0.45 && h <= 5 && hipRoof(ring, height)
+    const eaves = hip ? height - hip.rise : height
+    const floors = Math.max(1, Math.round(eaves / 6.2))
+    const ribbon = height > 32 && (roof === 0x899fa4 || roof === 0xf3f0e9 || roof === 0xd3d6d4)
     function add(p, y, u, v) {
       pos.push(p[0], y, p[1])
-      col.push(paint.r, paint.g, paint.b)
+      col.push(Math.round(paint.r * 255), Math.round(paint.g * 255), Math.round(paint.b * 255))
       uv.push(u, v)
     }
     paint.setHex(wall)
@@ -515,26 +474,20 @@ function buildings(scene, geo, excluded, boxes) {
         b = ring[(i + 1) % ring.length],
         width = Math.hypot(a[0] - b[0], a[1] - b[1]),
         bays = Math.round(width / 5.5) * (ribbon ? -1 : 1)
+      const v = pos.length / 3
+      // Reject the insides on the GPU. Keep each footprint's corner
+      // sequence intact for the sightline and track clearance queries.
+      if (winding > 0) indices.push(v, v + 2, v + 1, v + 2, v + 3, v + 1)
+      else indices.push(v, v + 1, v + 2, v + 2, v + 1, v + 3)
       add(a, 0, 0, 0)
       add(b, 0, bays, 0)
-      add(a, height, 0, floors)
-      add(a, height, 0, floors)
-      add(b, 0, bays, 0)
-      add(b, height, bays, floors)
+      add(a, eaves, 0, floors)
+      add(b, eaves, bays, floors)
     }
     paint.setHex(roof)
-    const tri = T.ShapeUtils.triangulateShape(
-      ring.map(([x, y]) => new T.Vector2(x, y)),
-      [],
-    )
-    // Earcut's counterclockwise XY order faces down in XZ. Point the roof
-    // normals skyward so shadow bias lifts the surface clear of its own shadow.
-    for (const [a, b, c] of tri) {
-      add(ring[a], height, -1, -1)
-      add(ring[c], height, -1, -1)
-      add(ring[b], height, -1, -1)
-    }
-    const record = { geometry, first, last: pos.length / 3, corners: ring.length, height }
+    appendRoof(ring, hip, eaves, pos.length / 3, indices, add)
+    const record = { geometry, first, last: pos.length / 3, corners: ring.length, height, eaves }
+    frontages.push({ x, z, ring, eaves, height, floors, ribbon, wall, roof, record })
     register(record, ring)
     if (big && height < 130 && ring.length < 11) {
       const w = Math.min(17, Math.sqrt(max) * 0.37)
@@ -562,9 +515,10 @@ function buildings(scene, geo, excluded, boxes) {
       }
     }
   }
-  for (const { pos, col, uv, geometry: g } of blocks.values()) {
+  for (const { pos, col, uv, indices, geometry: g } of blocks.values()) {
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
-    g.setAttribute('color', new T.Float32BufferAttribute(col, 3))
+    g.setAttribute('color', new T.Uint8BufferAttribute(col, 3, true))
+    g.setIndex(indices)
     g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
     g.computeVertexNormals()
     const obj = new T.Mesh(g, facade)
@@ -578,10 +532,16 @@ export function makeCity(scene, geo, low) {
   const { wet, park, busy, plane, groundRoads } = terrain(scene, geo, low ? 4800 : 8000)
   // Handbuilt landmarks share district meshes. Clip the foreground in
   // Follow car so an entire hotel or campus can't hide the street.
+  const materials = cityMaterials(scene, () => scene.userData.refreshCity?.())
   const firstSite = scene.children.length
-  const exclusions = addLandmarks(scene)
+  const exclusions = addLandmarks(scene, splitDistricts, geo.buildings)
   const sightline = new T.Plane()
+  const glazed = new Set()
   for (const site of scene.children.slice(firstSite)) {
+    if (site.geometry?.hasAttribute('glazing') && !glazed.has(site.material)) {
+      materials.landmark(site.material)
+      glazed.add(site.material)
+    }
     if (site.material) site.material.clippingPlanes = [sightline]
   }
   const excluded = (x, z) => exclusions.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < p.r * p.r)
@@ -590,10 +550,16 @@ export function makeCity(scene, geo, low) {
     palms = [],
     trunks = [],
     random = rnd(72)
-  const { register, clearTracks } = buildings(scene, geo, excluded, boxes)
+  const { register, clearTracks } = cityBlocks(scene, geo, excluded, boxes, materials.facade)
   const colors = [0x318c61, 0x71b451, 0x9cbd3d, 0x299566, 0xaccc4f, 0x54a257, 0x79b344]
   function tree(x, z, street = false) {
     if (wet(x, z) || busy(x, z) || excluded(x, z)) return
+    // Leave the museum apron and accessible gangway open.
+    if (x > 865 && x < 956 && z > 46 && z < 166) {
+      const dx = x - 898, dz = z - 226
+      const u = .969 * dx + .247 * dz, v = .969 * dz - .247 * dx
+      if (u > -45 && u < 4 && v > -168 && v < -74) return
+    }
     const r = 7.5 + random() * 8.7
     // Keep trunk and crown together when a player builds or removes a line.
     const tree = { x, z, radius: r }
@@ -640,7 +606,8 @@ export function makeCity(scene, geo, low) {
     }
   }
   const box = new T.BoxGeometry()
-  instances(scene, box, boxes.concat(trunks))
+  instances(scene, box, boxes)
+  instances(scene, box, trunks, lambert, 'trunk')
   plantCanopies(scene, leafy, palms)
   const bridges = addBridges(scene, geo)
   return {

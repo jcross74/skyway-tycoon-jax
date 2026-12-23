@@ -27,54 +27,6 @@ function bench(k, x, z) {
   k.box(x, z - .44, 4, .2, 1.12, 1.9, tile)
 }
 
-function market(k) {
-  // The last row of tents spills out from under the Fuller Warren deck.
-  k.terrace(0, 0, 72, 29, 4, 0, .04, .18, sand)
-  for (const side of both) for (let i = -4; i <= 4; i++) {
-    const x = i * 7.2, z = side * 8
-    const color = [white, turquoise, white, gold, white, tile][(i + 5 + side) % 6]
-    for (const s of both) k.box(x + s * 3, z, .24, .24, .2, 3.65, slate)
-    k.box(x, z - side * 1.8, 5, 1.7, .23, 1.6, color)
-    k.box(x, z, 7, 7, 3.3, 3.9, color)
-    roof(k, x, z, 7, 7, 3.9, 2, color, .02)
-  }
-  for (const s of both) k.box(s * 10, 13, .6, .6, .2, 6.85, slate)
-  k.sign('RIVERSIDE ARTS MARKET', 0, 5.7, 13.4, 21, 2.5, 0, white, 0x007c7b)
-}
-
-function cummer(k) {
-  // Italian Garden. The long pools flank the lawn and lead to the riverside arcade.
-  // https://www.cummermuseum.org/cummer-museum-gardens/
-  k.box(0, 0, 94, 80, 0, .27, lawn)
-  k.box(0, -19, 90, 33, .27, 9, cream)
-  for (const s of both) {
-    k.box(33 * s, -18, 21, 36, .3, 11, 0xdba472)
-    k.box(33 * s, -18, 22, 37, 11, 11.5, white)
-    k.box(33 * s, -18, 20, 35, 11.5, 11.68, sand)
-    k.box(16 * s, 17, 11, 33, .3, .49, sand)
-    k.box(16 * s, 17, 7, 29, .49, .62, white)
-    k.box(16 * s, 17, 6, 28, .62, .68, turquoise)
-    k.box(24 * s, 17, 2, 29, .28, 1.7, leaf)
-    for (let i = 0; i < 5; i++) {
-      const z = 4 + i * 6.4
-      k.disk(28 * s, z, 1.7, .25, 6, leaf, 7)
-      roof(k, 28 * s, z, 3, 3, 6, 5, leaf, .01)
-    }
-    k.tree(s * 39, 12, 14)
-    k.palm(s * 36, 33, .25, 10)
-  }
-  k.facade(36, 38, .27, 8, 2, glass, white, { z: -18 })
-  k.box(0, -18, 38, 40, 8.4, 9.5, cream)
-  k.sign('CUMMER', 0, 6.1, 1.05, 21, 3.2, 0, white, ink)
-  k.disk(0, 21, 5, .32, 1.25, white)
-  k.disk(0, 21, 4.4, 1.25, 1.32, turquoise)
-  k.disk(0, 21, .85, 1.3, 4, cream)
-  for (let i = -2; i <= 2; i++) {
-    k.box(i * 7, 35, .85, 1.5, .25, 4, cream)
-    if (i < 2) arch(k, 3.5 + i * 7, 35, 4, 3.5, cream)
-  }
-}
-
 function riverside(k) {
   k.terrace(0, 0, 87, 59, 24, 0, 0, .34, cream)
   k.terrace(0, 0, 80, 52, 21, 0, .34, .1, lawn)
@@ -96,22 +48,59 @@ function riverside(k) {
   }
 }
 
+// The 1927 theatre kept its Park Street marquee when FIVE opened in 2025.
+// https://fivejax.com/ and https://www.visitjacksonville.com/directory/five/
 function five(k) {
-  k.box(0, -2, 31, 29, 0, 12, 0xbf754c)
-  k.box(0, -2, 32, 30, 12, 12.6, cream)
-  k.box(0, -2, 30, 28, 12.6, 12.8, slate)
-  for (let i = -3; i <= 3; i++) {
-    k.box(i * 4.35, 12.58, 2.8, .24, 7.6, 10.9, glass)
-    k.box(i * 4.35, 12.6, 3.66, .5, .3, 4.5, ink)
-    k.box(i * 4.35, 12.75, 3.5, .45, 7.25, 7.6, sand)
+  const brick=0x994f39, cast=0xedd9ae, metal=0x222528, wine=0x9b3027
+  k.box(0,-2,31,29,0,13.82,brick)
+  k.box(0,-2,31.64,29.7,13.82,14.16,cast)
+  k.box(0,-2,30.52,28.5,14.15,14.21,slate)
+  k.box(0,11.95,31,.92,14.12,14.77,brick)
+  k.box(0,11.95,31.4,1.2,14.74,14.98,cast)
+  for(const x of [-9.2,7.8]) {
+    k.box(x,-6,5,4.3,14.18,15.6,0xb0b0a7)
+    for(const s of both)k.disk(x+s*1.2,-6,.97,15.6,15.78,metal,14)
   }
-  k.box(0, 14.4, 17, 5.5, 4.5, 7.45, red)
-  k.sign('LIVE MUSIC', 0, 5.96, 17.24, 16, 2.1, 0, ink, cream)
-  for (let i = -8; i <= 8; i++) k.box(i, 17.22, .28, .16, 4.57, 4.84, 0xffe690)
-  k.box(0, 13, 4.2, 2.2, 7.4, 19, ink)
-  for (const s of both) k.box(1.95 * s, 14.2, .3, .35, 7.4, 19, 0x41d6da)
-  for (let i = 0; i < 4; i++) k.sign('FIVE'[i], 0, 17.3 - i * 2.54, 14.2, 3.2, 2.6, 0, gold)
-  k.lamp(0, 4.25, 15, 0xffc973)
+  for(const y of [5.06,9.16,13.45])k.box(0,12.58,31.45,.6,y,y+.29,cast)
+  for (let i = -3; i <= 3; i++) {
+    const x=i*4.36
+    // Cast-stone reveals, recessed double-hung windows and brick piers.
+    k.box(x,12.63,4.1,.31,.18,4.98,metal)
+    for(const s of both){
+      k.box(x+1.02*s,12.81,1.91,.07,.58,3.69,0x336070)
+      k.box(x+1.02*s,12.81,1.91,.07,3.8,4.71,0x76a2a4)
+      k.box(x+s*.27,12.95,.06,.14,1.12,1.99,cast)
+    }
+    k.box(x+2.17,12.76,.36,.84,.15,13.47,brick)
+    k.box(x+2.17,12.76,.64,.89,.15,1.03,cast)
+    for (const y of [5.99,10.01]){
+      k.box(x,12.72,3.14,.66,y-.21,y+.01,cast)
+      k.box(x,12.55,2.83,.17,y,y+2.75,metal)
+      for(const side of both)for(const j of [0,1]) k.box(x+side*.68,12.66,1.19,.1,y+.1+j*1.33,y+1.3+j*1.33,j?0x669894:0x356176)
+      for(const side of both)k.box(x+side*1.47,12.74,.19,.49,y,y+2.72,cast)
+      k.box(x,12.79,3.12,.63,y+2.66,y+2.84,cast)
+    }
+  }
+  // A projecting changeable letter board, three rows of incandescent
+  // lamps under the valance and an illuminated 5 on each return.
+  k.box(0,14.68,11.7,4.4,4.04,6.78,metal)
+  k.box(0,14.68,11.98,4.57,4.21,6.64,wine)
+  k.box(0,14.68,12.14,4.67,6.57,6.78,cast)
+  k.box(0,14.68,11.83,4.73,4.63,6.32,0xffe690)
+  k.sign('FREE HIGH FIVES GIVEN HERE',0,5.46,17.1,11.78,1.69,0,metal,0xffefce)
+  for(const side of both){
+    k.sign('5',side*6.01,5.45,14.91,2.5,2.21,side*Math.PI/2,white,metal)
+    k.beam([side*4.38,6.77,16.6],[side*4.38,9.62,12.54],.069,.071,metal)
+    k.box(side*6.59,12.97,1.92,.28,.86,3.46,metal)
+    k.box(side*6.59,13.19,1.8,.21,1,3.32,side>0?wine:0x29706e)
+    k.sign('FIVE',side*6.59,2.83,13.31,1.54,.5,0,0xffefd7)
+    for(let i=0;i<4;i++)k.box(side*6.59,13.32,1.25-i*.11,.07,1.21+i*.31,1.29+i*.31,gold)
+    k.lamp(3.5*side,3.91,15.4,0xffc974)
+  }
+  for(let j=0;j<3;j++)for(let i=-13;i<=13;i++){
+    k.box(i*.43,16.91,.15,.15,4.08+j*.16,4.20+j*.16,0xffe690)
+  }
+  k.box(0,14.78,31,4.5,0,.2,0xccc7b9)
 }
 
 function church(k, spanish) {
@@ -386,8 +375,8 @@ export const inner = {
     place('Northbank Riverwalk', -1050, 473, 140, 26, 10, -.63),
   ],
   arts: [
-    place('Riverside Arts Market', -1500, 1004, 74, 30, 7, .41, market),
-    place('Cummer Museum of Art and Gardens', -1591, 1097, 96, 81, 15, -1.19, cummer),
+    place('Riverside Arts Market', -1503, 995, 92, 77, 7, .40),
+    place('Cummer Museum of Art and Gardens', -1568, 1106, 120, 135, 15, -1.19),
   ],
   fivepoints: [
     place('Riverside Park', -2041, 938, 98, 78, 13, .38, riverside),
@@ -414,7 +403,7 @@ export const inner = {
   ],
   edgewood: [
     place('Adams Park', -4091, 2839, 38, 30, 12, 0, adams, 11),
-    place('St. Johns Avenue shops', -4237, 3106, 53, 23, 9, -.79, k => k.shops(0, 0, 52, 22, 'AVONDALE')),
+    place('St. Johns Avenue shops', -4237, 3106, 53, 23, 9, -.79),
   ],
   avondale: [
     place('Boone Park', -4618, 3328, 80, 70, 18, .77, boone),

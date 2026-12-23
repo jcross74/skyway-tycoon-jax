@@ -33,7 +33,7 @@ export function stationFoundations(stop, yaw, site) {
     for (const side of sides) {
       for (let x = -39; x <= 13; x += 4) if (!pavement(side * x, side * (apronEdge + 4), 4.5)) return false
       for (const x of shafts) if (!clear(x, side * pierLine, pierRadius)) return false
-      if (!clear(-13 * side, stairsLine * side, 1.35)) return false
+      if (!clear(-1 * side, stairsLine * side, 1.35)) return false
       if (!clear(-24 * side, liftLine * side, liftRadius) || !clear(-43 * side, liftLine * side, liftRadius)) return false
     }
     return true

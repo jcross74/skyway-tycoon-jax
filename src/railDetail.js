@@ -3,25 +3,28 @@ import { laneCenter, railScale } from './guideways.js'
 import { crossheadLimits } from './viaduct.js'
 import { crossPoint } from './viaduct-supports.js'
 import { onBayStreet } from './traffic.js'
+import { fixedPassengers } from './commuter-sprites.js'
+import { fanOutfits, fanRows } from './riders.js'
 
 // A station or train changes its projected shape only when its heading changes.
 // Rasterize each orientation once, then reuse the result for every animation frame.
 const largeSprites = new Map(),
-  smallSprites = new Map(),
-  passengerSprites = new Map()
+  smallSprites = new Map()
 
-export function sprite(model, w, passenger = false) {
+export function sprite(model, w, supporters) {
   const yaw = model.rotation.y
   const g = model.children[0].geometry
   const sx = model.scale?.x ?? 1, sy = model.scale?.y ?? 1, sz = model.scale?.z ?? 1
   const resolution = w.scale < 2 ? 3 : w.scale < 6 ? 8 : 19
   const small = g.boundingSphere.radius < 6
   const station = model.name.endsWith('station')
-  const sprites = passenger ? passengerSprites : small ? smallSprites : largeSprites
-  const step = passenger ? 0.12 : small ? (w.scale < 1.5 ? 0.15 : 0.04) : w.scale < 2 ? 0.05 : 0.01
-  const cabin = model.name === 'Skyway train' && model.children[1]?.geometry
+  const sprites = small ? smallSprites : largeSprites
+  const step = small ? (w.scale < 1.5 ? 0.15 : 0.04) : w.scale < 2 ? 0.05 : 0.01
+  const cabin = supporters?.geometry
+  const passenger = cabin && fixedPassengers(w)
+  const cheer = passenger ? Math.round(2 * (supporters.userData.cheer ?? 0)) / 2 : -1
   const foundation = station && model.children[1]?.geometry
-  const id = [g.id, sx.toFixed(3), sy, cabin?.id, foundation?.id, Math.round(yaw / step), w.rotation.toFixed(2), w.pitch.toFixed(2), resolution].join(':')
+  const id = [g.id, sx.toFixed(3), sy, cabin?.id, cheer, foundation?.id, Math.round(yaw / step), w.rotation.toFixed(2), w.pitch.toFixed(2), resolution].join(':')
   if (sprites.has(id)) {
     const item = sprites.get(id)
     sprites.delete(id)
@@ -38,10 +41,10 @@ export function sprite(model, w, passenger = false) {
       resolution,
   )
   const half = width / 2
-  const canvas = passenger ? null : document.createElement('canvas')
-  if (canvas) canvas.width = canvas.height = width
-  const ctx = canvas?.getContext('2d')
-  const image = ctx ? ctx.createImageData(width, width) : { data: new Uint8ClampedArray(width * width * 4) }
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = width
+  const ctx = canvas.getContext('2d')
+  const image = ctx.createImageData(width, width)
   const depth = new Float32Array(width * width).fill(-Infinity)
   let left = width,
     top = width,
@@ -117,23 +120,46 @@ export function sprite(model, w, passenger = false) {
   }
   rasterize(g)
   if (cabin) rasterize(cabin)
+  // Composite the fans behind the mullions and roof, in front of the
+  // benches. Each coach heading and chant pose shares one cached raster.
+  if (passenger) {
+    const pixels = new Uint32Array(image.data.buffer)
+    for (const [row, outfits] of fanRows.entries()) {
+      const z = (row ? -2.48 : 2.48) * sz
+      const y = 2.35 * sy - cy
+      for (const [i, outfit] of outfits.entries()) {
+        const x = (i - 1.5) * 3.19 * sx
+        const along = x * s + z * c
+        const fan = passenger(fanOutfits[outfit], yaw - w.rotation + row * Math.PI, -1, cheer, resolution)
+        if (!fan) continue
+        const dx = Math.round(half + (x * c - z * s) * resolution + fan.x)
+        const dy = Math.round(half + (w.st * along - w.ct * y) * resolution + fan.y)
+        const offset = w.ct * along + w.st * y
+        for (let j = 0; j < fan.height; j++) {
+          for (let k = 0; k < fan.width; k++) {
+            const from = j * fan.width + k, to = (j + dy) * width + dx + k
+            const value = fan.z[from] + offset
+            if (value <= depth[to]) continue
+            depth[to] = value
+            pixels[to] = fan.rgba[from]
+          }
+        }
+      }
+    }
+  }
   if (foundation) rasterize(foundation)
-  ctx?.putImageData(image, 0, 0)
+  ctx.putImageData(image, 0, 0)
   // Keep only the occupied rectangle of the depth buffer at platform zoom.
-  // Passenger poses also keep their packed colors for a single scratch canvas.
   let mask = null
-  if (w.scale >= 2 && (station || passenger || model.name === 'Skyway train') && right > left) {
+  if (w.scale >= 2 && (station || model.name === 'Skyway train') && right > left) {
     const stride = right - left,
       height = bottom - top
     const z = new Float32Array(stride * height)
-    const rgba = passenger ? new Uint32Array(z.length) : null
-    const source = passenger && new Uint32Array(image.data.buffer)
     for (let y = 0; y < height; y++) {
       const start = (top + y) * width + left
       z.set(depth.subarray(start, start + stride), y * stride)
-      if (rgba) rgba.set(source.subarray(start, start + stride), y * stride)
     }
-    mask = { z, rgba, width: stride, height, x: left - half, y: top - half }
+    mask = { z, width: stride, height, x: left - half, y: top - half }
   }
   // Split out the near platform using each pixel's 3D position. The train
   // passes behind its roof, signs and passengers, even as it leaves the stop.
@@ -153,11 +179,11 @@ export function sprite(model, w, passenger = false) {
     }
     front.getContext('2d').putImageData(image, 0, 0)
   }
-  const pixels = (canvas ? width * width * (front ? 2 : 1) : 0) + (mask?.z.length || 0) * (passenger ? 2 : 1)
+  const pixels = width * width * (front ? 2 : 1) + (mask?.z.length || 0)
   const result = { canvas, cy, resolution, front, mask, pixels }
   // Cap cache memory as well as count when touring multiple stops at full zoom.
   sprites.pixels = (sprites.pixels || 0) + result.pixels
-  const budget = passenger ? 2.5e6 : small ? 5e6 : 24e6
+  const budget = small ? 5e6 : 24e6
   while (sprites.size >= (small ? 560 : 80) || (sprites.pixels > budget && sprites.size)) {
     const key = sprites.keys().next().value
     sprites.pixels -= sprites.get(key).pixels
@@ -181,7 +207,8 @@ export function paintRail(ctx, w) {
       span(beams, a, b, center)
       for (const side of [-1, 1]) span(strips, a, b, center + side * 2.1 * railScale)
     }
-    for (const { start, end, terminal } of w.deck.userData.alignment) {
+    const { alignment, berths = [] } = w.deck.userData
+    for (const { start, end, terminal } of alignment.concat(berths)) {
       span(walkway, start, end)
       for (const center of [-laneCenter, laneCenter]) {
         span(guide, start, end, center)
@@ -277,10 +304,10 @@ export function paintRail(ctx, w) {
   ctx.restore()
 }
 
-function drawModel(ctx, w, model, pt, scale, station) {
+function drawModel(ctx, w, model, pt, scale, station, supporters) {
   const pad = (station ? 66 : 22) * scale
   if (pt.x < -pad || pt.x > w.w + pad || pt.y < -pad || pt.y > w.h + pad) return
-  const item = sprite(model, w)
+  const item = sprite(model, w, supporters)
   const { canvas, cy, resolution, front } = item
   const size = (canvas.width / resolution) * scale
   ctx.shadowColor = station ? '#14335242' : '#0b213a9c'
@@ -310,20 +337,26 @@ function projectLayer(w, p, pt, { cy, resolution, mask }) {
 let scratch
 function paintPassengers(ctx, w, layers) {
   const k = w.scale
+  const passenger = fixedPassengers(w)
+  if (!passenger) return
+  const resolution = k < 6 ? 8 : 19
   for (const model of w.walkers) {
     if (!model.visible) continue
     const p = model.position,
       pt = w.screen(p, p.y)
     if (pt.x < -4 * k || pt.y < -4 * k || pt.x > w.w + 4 * k || pt.y > w.h + 6 * k) continue
-    const item = sprite(model, w, true)
-    if (!item.mask) continue
-    const layer = projectLayer(w, p, pt, item)
-    const { width, height, z, rgba } = item.mask
+    const { outfit, phase, motion } = model.userData
+    const pose = passenger(outfit, model.rotation.y - w.rotation, phase, motion.cheer, resolution)
+    if (!pose) continue
+    const layer = projectLayer(w, p, pt, { cy: 0, resolution, mask: pose })
+    const { width, height, z, rgba } = pose
     if (!scratch || width >= scratch.size || height >= scratch.size) {
-      const size = Math.max(128, width + 1, height + 1)
+      const size = Math.max(64, width + 1, height + 1)
       const canvas = document.createElement('canvas')
       canvas.width = canvas.height = size
-      const context = canvas.getContext('2d')
+      // This tiny surface is rewritten and immediately read for each
+      // passenger. Keep it in CPU memory to avoid GPU synchronization.
+      const context = canvas.getContext('2d', { willReadFrequently: true })
       const image = context.createImageData(size, size)
       scratch = { size, canvas, context, image, pixels: new Uint32Array(image.data.buffer) }
     }
@@ -356,7 +389,7 @@ function paintPassengers(ctx, w, layers) {
     }
     layers.push(layer)
     context.putImageData(image, 0, 0, 0, 0, width + 1, height + 1)
-    const unit = k / item.resolution
+    const unit = k / resolution
     ctx.drawImage(canvas, 0, 0, width, height, layer.x * unit, layer.y * unit, width * unit, height * unit)
   }
 }
@@ -371,16 +404,17 @@ export function paintCars(ctx, w, showStations) {
       : null
   const depth = ({ model: {position: p} }) => p.x * w.si + p.z * w.co
   const fleet = w.trains.slice().sort((a,b) => depth(a) - depth(b))
-  for (const { cars, model } of fleet) {
+  for (const { cars, model, supporters } of fleet) {
     if (!model.visible) continue
     const middle = w.screen(model.position, 23)
     const farFirst = Math.sin(w.rotation - model.rotation.y) > 0
     for (let i = 0; i < 2; i++) {
-      const car = cars[farFirst ? i : 1 - i]
+      const index = farFirst ? i : 1 - i
+      const car = cars[index]
       const pt = w.screen(car.position, 23)
       pt.x = middle.x + ((pt.x - middle.x) * k) / w.scale
       pt.y = middle.y + ((pt.y - middle.y) * k) / w.scale
-      const layer = drawModel(ctx, w, car, pt, k, false)
+      const layer = drawModel(ctx, w, car, pt, k, false, supporters?.[index])
       if (layer && layers) layers.push(layer)
     }
   }

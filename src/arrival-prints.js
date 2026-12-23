@@ -49,11 +49,12 @@ export function approachPrints(frame) {
     if (!reduced && enter) frame.animate([{opacity:0, transform:'translateY(6px)'}, {opacity:1,transform:'none'}], { duration:180, easing:'ease-out' })
   }
   return (city, train, rate, cue, reduced, night, sight) => {
-    // A fixed camera looks at the back of the theatre. Show the actual
-    // street elevation alongside the map when visiting this landmark.
-    if (sight?.entrance) {
+    // The fixed map may face the back of the building. Reuse the arrival
+    // view for the correct stop and attraction, even when their IDs differ.
+    if (sight?.print) {
       next = null
-      const url = printUrl(sight.id, 0, night)
+      const [station, index] = sight.print
+      const url = printUrl(station, index, night)
       if (entrancePrint?.url !== url) {
         const image = new Image()
         image.alt = ''

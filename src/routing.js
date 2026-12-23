@@ -1,7 +1,7 @@
 import { roadCost } from './road-cost.js'
 import { supportSite } from './support-site.js'
 import alignments from './street-alignments.json' with { type: 'json' }
-import { alignPlatforms, bounds, curvedPath, distance, length, get } from './game.js'
+import { alignPlatforms, bounds, curvedPath, distance, length, get, pathFor, stationApproaches } from './game.js'
 import { footprintIndex } from './footprints.js'
 import { berthWidth, trainConflict, trainReach } from './train-clearance.js'
 import { landmarkExclusions, landmarkFootprints } from './landmark-footprints.js'
@@ -120,6 +120,13 @@ export function streetPath(a, b) {
   return curvedPath([a, ...via.map(([x, z]) => ({ x, z })), b], trim)
 }
 
+function clearApproach(points, blocked) {
+  for (let i = 1; i < points.length; i++) {
+    if (blocked(points[i - 1], points[i])) return false
+  }
+  return !trainConflict(points, blocked)
+}
+
 function resolve(index, s, controls, type, price) {
   const stop = controls.at(-1)
   const newStation = !get(s, stop.id)
@@ -151,21 +158,27 @@ function resolve(index, s, controls, type, price) {
     }
     return trainConflict(path, blocked)
   }
-  // Test the actual rounded geometry, including straight leads at platforms.
-  // Saves never realign this line after construction.
+  // Price, save and render the same platform curves. Try other approach
+  // radii when a building obstructs the join back to the street.
+  function fit(points) {
+    const clear = tunnel ? undefined : (lead) => clearApproach(lead, blocked)
+    const path = stationApproaches(s, points, undefined, clear)
+    if (path && !collision(path)) return path
+  }
   function finish(points, rerouted, trim) {
     const aligned = alignPlatforms(s, points.slice())
     if (aligned.length !== points.length) {
-      const path = curvedPath(aligned, trim)
-      if (!collision(path)) return { path, rerouted }
+      const path = fit(curvedPath(aligned, trim))
+      if (path) return { path, rerouted }
     }
-    const path = curvedPath(points, trim)
-    if (!collision(path)) return { path, rerouted }
+    const path = fit(curvedPath(points, trim))
+    if (path) return { path, rerouted }
   }
   // Reviewed street corridors save the long search on the named plans.
   // The same checks apply when an older city has a different station site.
   const saved = !tunnel && controls.length === 2 && streetPath(controls[0], stop)
-  if (saved && !collision(saved) && length(saved) <= 4500) return { path: saved, rerouted: saved.length > 2 }
+  const path = saved && fit(saved)
+  if (path && length(path) <= 4500) return { path, rerouted: path.length > 2 }
   const straight = !site && finish(controls, false)
   if (straight && (tunnel || !price)) return straight
   const failure = (hit) => conflict('A building blocks the track. Add a bend or try a tunnel.', hit)
@@ -240,5 +253,18 @@ export function cityPlanner(geo, s, isWater) {
   const footprints = footprintIndex(geo.buildings, landmarkExclusions, landmarkFootprints, s)
   const planner = routePlanner(footprints, roadCost(geo.roads, isWater))
   planner.supportSite = supportSite(geo.roads, footprints, isWater)
+  // Older saves can contain angled platform entrances. Check the join
+  // against the same buildings as a new survey without rewriting a save.
+  const clear = (lead) => clearApproach(lead, footprints.blocked)
+  planner.railNetwork = city => {
+    const edges = city.edges.map(edge => {
+      if (!edge.alignment || edge.type === 'tunnel') return edge
+      const original = pathFor(city, edge)
+      const line = stationApproaches(city, original, edge, clear)
+      if (!line || line === original) return edge
+      return { ...edge, alignment: line.slice(1, -1) }
+    })
+    return { ...city, edges }
+  }
   return planner
 }

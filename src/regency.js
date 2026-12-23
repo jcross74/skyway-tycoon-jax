@@ -1,7 +1,10 @@
+import { parkedCar } from './parked-cars.js'
+
 // The enclosed mall in the map data, prior to the east wing redevelopment.
 // The bus plaza is a game interpretation of JTA's Regency Square Hub.
 // https://www.jtafla.com/media/ihhmhcmy/03-transit-development-plan-update-2019.pdf#page=100
-export function addRegency({ site, block, terrace, beam, disk, palm, sign, lamp, both }) {
+export function addRegency(kit) {
+  const { site, block, terrace, beam, disk, palm, sign, lamp, both } = kit
   const ivory = 0xf6ead2,
     trim = 0xfff9ed,
     sand = 0xd7b58e,
@@ -119,10 +122,8 @@ export function addRegency({ site, block, terrace, beam, disk, palm, sign, lamp,
         const cx = x - w / 2 + 10 + j * 3.6
         box(cx, cz, 0.14, 11, 0.16, 0.03, ivory)
         if ((j * 7 + row * 3 + x) % 11 > 3) continue
-        const pz = cz + (j % 2 ? 2.9 : -2.9)
-        box(cx + 1.8, pz, 2.28, 4.9, 0.18, 1.08, colors[(row + j) % 5])
-        box(cx + 1.8, pz, 2.13, 2.97, 1.26, 0.68, navy)
-        box(cx + 1.8, pz, 2.05, 2.1, 1.94, 0.16, colors[(row + j) % 5])
+        const side = j % 2 ? 1 : -1
+        parkedCar(kit, cx + 1.8, cz + side * 3, .15, side * Math.PI / 2, colors[(row + j) % 5])
       }
       box(x, cz, w - 16, 0.16, 0.16, 0.03, ivory)
       for (const s of both) {

@@ -1,0 +1,166 @@
+body:has(#crossing[open]) :is(#hud, #ink, #markers, #titleScreen) {
+  visibility: hidden;
+}
+#crossing,
+#crossing::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+}
+#crossing {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: none;
+  color: var(--cream);
+  font:
+    700 17px/1 'Nunito Sans Variable',
+    sans-serif;
+  --inset: max(24px, 3.5vw);
+  --night: #041520;
+}
+#crossing [role='status'] {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--night);
+  font: 400 40px/1 var(--brush);
+  color: var(--gold);
+}
+#crossing #credit {
+  bottom: 0;
+  font:
+    500 10px/1.35 'Nunito Sans Variable',
+    sans-serif;
+}
+#crossing .endCrossing {
+  position: absolute;
+  right: var(--inset);
+  top: 26px;
+  background: #061722ba;
+  padding-inline: 18px;
+  font-size: 15px;
+  z-index: 2;
+}
+#crossing .endCrossing span {
+  font-size: 25px;
+  font-weight: 400;
+}
+#crossing button {
+  min-height: 46px;
+  min-width: 46px;
+}
+#crossing button:focus-visible {
+  outline-color: var(--gold);
+}
+#crossing button:hover {
+  color: var(--gold);
+}
+.crossingBar,
+#crossing .endCrossing {
+  transition: opacity 0.35s;
+}
+#crossing.quiet.rolling:not(:focus-within:has(:focus-visible))
+  :is(.crossingBar, .endCrossing, .crossingTools) {
+  opacity: 0;
+  pointer-events: none;
+}
+.crossingBar {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 96px var(--inset) 30px;
+  background: linear-gradient(transparent, #04152054 28%, #041520c2 76%, #041520ec);
+  pointer-events: none;
+}
+.crossingStop {
+  margin-bottom: 13px;
+  text-shadow: 0 2px 6px #05172bc2;
+}
+.crossingStop strong {
+  font: 700 clamp(33px, 4.1vw, 67px) / 1 var(--sign);
+  letter-spacing: 0.015em;
+  text-transform: uppercase;
+}
+.crossingStop small {
+  font:
+    650 15px/1.8 'Nunito Sans Variable',
+    sans-serif;
+  color: var(--gold);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.crossingTools {
+  display: flex;
+  flex-wrap: wrap;
+  pointer-events: auto;
+  align-items: center;
+  gap: 0 5px;
+}
+.crossingTools output {
+  font-size: 14px;
+  margin-left: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.crossingTools [role='group'] {
+  display: flex;
+  margin-left: auto;
+  margin-right: 2vw;
+  gap: 8px;
+}
+.crossingTools [role='group'] button {
+  font-size: 16px;
+  padding-inline: 12px;
+  opacity: 0.82;
+}
+.crossingTools [role='group'] [aria-pressed='true'] {
+  opacity: 1;
+  color: var(--gold);
+  box-shadow: inset 0 -2px var(--gold);
+}
+.crossingTrack {
+  width: 100%;
+}
+#crossing input[type='range'] {
+  width: 100%;
+  display: block;
+  appearance: none;
+  height: 32px;
+  background: linear-gradient(to right, var(--gold) var(--past), #fff9 var(--past)) center / 100% 3px
+    no-repeat;
+  accent-color: var(--gold);
+  margin: 0;
+  cursor: pointer;
+}
+#crossing input::-webkit-slider-thumb {
+  appearance: none;
+  height: 14px;
+  width: 14px;
+  background: var(--gold);
+  border-radius: 50%;
+}
+.crossingStop:has([data-camera='landmarks']) strong {
+  font-size: clamp(26px, 3.3vw, 52px);
+}
+@media (max-width: 880px) {
+  .crossingTools [role='group'] {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+  }
+  .crossingTools [role='group'] button {
+    font-size: 14px;
+    padding-inline: 6px;
+  }
+  .crossingTools output {
+    margin-right: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .crossingBar,
+  #crossing .endCrossing {
+    transition: none;
+  }
+}

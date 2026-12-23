@@ -2,7 +2,7 @@ import { routeStops, unlocked } from './metro.js'
 import { streetPath } from './routing.js'
 import { paintLighting } from './lighting.js'
 import { paintKismet } from './kismet.js'
-import { proposals, get, pathFor, curvedPath, distance, length } from './game.js'
+import { proposals, get, trackPath, curvedPath, distance, length } from './game.js'
 import { art, icon } from './icons.js'
 import { terrainBounds } from './mapExtent.js'
 import { paintRiver } from './river.js'
@@ -197,7 +197,7 @@ export class Overlay {
   layout(s, u) {
     const w = this.w
     this.markers.style.visibility =
-      w.follow === 'river' || w.fanShot || (w.follow === 'landmark' && u.tool === 'inspect' && !u.panel) ? 'hidden' : ''
+      w.follow === 'river' || w.streetLens || w.fanShot || (w.follow === 'landmark' && u.tool === 'inspect' && !u.panel) ? 'hidden' : ''
     const small = w.w < 680
     const boxes = []
     // Reserve the full operating strip, including the milestone ticket and mail.
@@ -332,9 +332,9 @@ export class Overlay {
     const w = this.w,
       c = this.ctx
     c.clearRect(0, 0, w.w, w.h)
-    if (w.follow === 'river' || w.fanShot) return
+    if (w.follow === 'river' || w.streetLens || w.fanShot) return
     c.lineCap = c.lineJoin = 'round'
-    paintRiver(c, w)
+    if (!w.hdActive || !w.updateHDBoats) paintRiver(c, w)
     if (w.fallback) {
       paintTraffic(c, w)
       paintLighting(c, w)
@@ -401,6 +401,7 @@ export class Overlay {
     const detail = w.scale > 0.94
     if (w.fallback && (detail || !u.routes)) paintRail(c, w, s)
     const withInk = u.routes && !detail
+    const network = w.trackState ?? s
     if (withInk || u.tool === 'build') {
       const width = Math.min(6, Math.max(2.5, w.scale * 6 + 1))
       c.save()
@@ -408,8 +409,8 @@ export class Overlay {
         c.shadowColor = pass === 0 ? '#092549a8' : 'transparent'
         c.shadowBlur = pass === 0 ? 5 : 0
         c.shadowOffsetY = pass === 0 ? 3 : 0
-        for (const e of s.edges) {
-          path(pathFor(s, e))
+        for (const e of network.edges) {
+          path(trackPath(network, e))
           const dash = e.type === 'tunnel'
           if (!pass) stroke('#10396185', width + 5, dash)
           else if (pass === 1) stroke('#fffcf0', width + 3.5, dash)
@@ -418,9 +419,9 @@ export class Overlay {
       }
       c.restore()
     } else if (u.routes) {
-      for (const e of s.edges)
+      for (const e of network.edges)
         if (e.type === 'tunnel') {
-          path(pathFor(s, e))
+          path(trackPath(network, e))
           stroke('#009d8b', 5, true)
         }
     }

@@ -155,6 +155,7 @@ export function setup() {
       </div>
       <button data-action="traffic">${icon('Car', 18)}<span>Traffic</span></button>
       <button data-action="bridge" hidden>Bridge view</button>
+      <button data-action="lens" hidden>Perspective</button>
       <button data-action="depart">${icon('CirclePlay', 18)} Depart</button>
       <button data-action="river" hidden>${icon('Sun', 18)} River view</button>
       <button id="stadiumAngle" hidden></button>
@@ -258,6 +259,12 @@ export function updateCameraBar(s, u, w) {
     if (counts.textContent !== text) counts.textContent = text
   }
   bar.querySelector('[data-action=bridge]').hidden = w.follow !== 'traffic'
+  const lens = bar.querySelector('[data-action=lens]')
+  lens.hidden = !w.hdActive || !Object.hasOwn(w.perspective || {}, w.follow)
+  if (!lens.hidden) {
+    const label = w.perspective[w.follow] ? 'Overhead' : 'Perspective'
+    if (lens.textContent !== label) lens.textContent = label
+  }
   el('bridgeTraffic').hidden = !bridge
   if (bridge) {
     let inbound = 0,
@@ -631,7 +638,11 @@ function station(s, u, m) {
     </div>`
   )
 }
-function stadiumPanel(s, m) {
+function bayRide(u) {
+  return u.fallback ? '' : action('bayRide', icon('TrainFront', 18) + ' Ride Bay Street to EverBank', false, 'soft')
+}
+
+function stadiumPanel(s, m, u) {
   const built = get(s, 'stadium')
   const days = eventIn(s)
   const game = metrics({ ...s, day: s.day + days })
@@ -640,6 +651,9 @@ function stadiumPanel(s, m) {
     `<div class="body">
     <div class="event">${art('football')}<div><b>EverBank Stadium</b><br>${days ? 'Home game in ' + days + ' day' + (days > 1 ? 's' : '') : 'Game day today'}</div></div>
     ${built ? action('focus:stadium', icon('TrainFront', 18) + ' Watch the platform') : action('dest:stadium', 'Plan stadium connection')}
+    ${u.fallback ? '' : toggle('stadium2028', '2028 stadium design', u.stadium2028)}
+    ${u.fallback ? '' : action('futureVenue', icon('CirclePlay', 18) + ' Preview the 2028 stadium', false, 'soft')}
+    ${bayRide(u)}
     ${action('everbankReplay', icon('CirclePlay', 18) + ' Replay the game-day arrival', false, 'soft')}
     <p class="fine">Watch the crowd answer “DUUUVALLL!” Your city pauses for the 18-second replay.</p>
     <p>Home games bring 3,000 extra potential riders to the stadium and 900 to Veterans Arena every other week.</p>
@@ -991,7 +1005,7 @@ function content(s, u, m) {
   if (u.panel === 'station') return station(s, u, m)
   if (u.panel === 'goals') return goals(s, m, u)
   if (u.panel === 'waterfront') return waterfrontPanel(s, m)
-  if (u.panel === 'stadium') return stadiumPanel(s, m)
+  if (u.panel === 'stadium') return stadiumPanel(s, m, u)
   if (u.panel === 'money') return finances(s, m)
   if (u.panel === 'trains') return trains(s, m)
   if (u.panel === 'lines') return lines(s, m)
@@ -999,6 +1013,9 @@ function content(s, u, m) {
     return (
       title('Stations') +
       `<div class="body">
+    ${u.fallback ? '' : action('acosta',icon('TrainFront',18) + ' Ride the Acosta Bridge', false, 'soft')}
+    ${bayRide(u)}
+    ${u.fallback ? '' : action('westRide',icon('TrainFront',18) + ' Ride through Riverside to Avondale', false, 'soft')}
     ${action('metro', icon('Route', 18) + ' Metro expansion')}
     ${action('metro:campuses', icon('GraduationCap', 18) + ' Colleges & universities', false, 'soft')}
     ${hearingsButton()}
@@ -1065,6 +1082,7 @@ function titleView(s, u) {
           ${u.saved ? menuItem('load', 'Continue', true, el('date').textContent + '  ·  ' + s.stops.length + ' stations') : ''}
           ${menuItem('launch', 'New game', !u.saved)}
           ${menuItem('help', 'How to play')}
+          ${u.fallback ? '' : menuItem('acosta', 'Ride the Acosta Bridge')}
           ${menuItem('settings', 'Settings')}
         </nav>
         ${!u.storage ? '<small>Progress lasts until you reload.</small>' : ''}

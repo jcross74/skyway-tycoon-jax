@@ -18,12 +18,17 @@ export function groundRoads(roads, wet) {
     const x = (a[0] + b[0]) / 2,
       z = (a[1] + b[1]) / 2
     if (Math.hypot(x + 385, z - 394) <= 245 && wet(x, z)) continue
-    // Fuller Warren runs west to east. Clip its two carriageways at the
-    // shore instead of painting an extra highway below the elevated deck.
+    // The Fuller Warren deck continues inland over Riverside Arts Market.
+    // Stop its survey lines at the western abutment, not the waterline.
     if (path.every(([,z]) => z >= 835 && z <= 1260) &&
         Math.max(a[0],b[0]) > -1430 && Math.min(a[0],b[0]) < -445 &&
         path.some(([x,z]) => x > -1430 && x < -445 && wet(x,z))) {
-      for (const [bank,side] of [[-1430,-1],[-445,1]]) {
+      // The separate northern ramp diverges from the first span
+      // (−1640,895) → (−1415,990) and stays outside the market.
+      const [u,v] = a[0] < b[0] ? a : b
+      const northRamp = v < 895 + (u+1640)*95/225 - 30
+      const west = northRamp ? -1430 : -1640
+      for (const [bank,side] of [[west,-1],[-445,1]]) {
         const part = []
         for (let i=0; i<path.length; i++) {
           const [u,v] = path[i]

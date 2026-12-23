@@ -1,3 +1,8 @@
+import { addWestHouses } from './west-houses.js'
+import { addAvondale } from './west-avondale.js'
+import { addBrooklyn } from './west-brooklyn.js'
+import { addWestRiverfront } from './west-riverfront.js'
+import { bayMap } from './bay-map.js'
 import { addCampuses } from './campuses.js'
 import { signArtwork } from './sign-art.js'
 import { theatreArt } from './florida-theatre.js'
@@ -7,6 +12,10 @@ import { addBeaches } from './beaches.js'
 import { addRegency } from './regency.js'
 import { addNeighborhoods } from './neighborhoods.js'
 import { addDowntown } from './downtown.js'
+import { addBayElbow } from './bay-elbow.js'
+import { addStadiumStructure, stadiumTowers } from './bay-stadium.js'
+import { futureRoof } from './stadium-2028.js'
+import { futureTerrace } from './stadium-terrace.js'
 import { addDailysPlace } from './dailysPlace.js'
 import { addShipyards } from './shipyards.js'
 import { addArenaDistrict } from './arenaDistrict.js'
@@ -19,6 +28,9 @@ import {
   BufferGeometry,
   Color,
   Float32BufferAttribute,
+  ShapeUtils,
+  Uint8BufferAttribute,
+  Vector2,
   Mesh,
   MeshLambertMaterial,
 } from 'three'
@@ -60,9 +72,13 @@ export function palmCrown(angle, draw) {
 // Approximate locations and relative heights from the Jacksonville skyline inventory:
 // https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Jacksonville
 // The miniature buildings share a vertex-colored mesh per district. Dimensions are in map meters.
-export function addLandmarks(scene) {
+export function addLandmarks(scene, partition, buildings) {
   const positions = [],
     colors = [],
+    glazing = [],
+    glazingU = [],
+    smoothJoins = [],
+    curvedPanes = [],
     exclusions = []
   const paint = new Color()
   const logos = new Map()
@@ -74,14 +90,22 @@ export function addLandmarks(scene) {
     clay = 0xd96e42
   const steel = 0x7eaeb6,
     glass = 0x286e88,
-    aqua = 0x49a6aa,
     blue = 0x15496b
   const both = [-1, 1]
   const downtown = 0.25
   let center, cos, sin
+  let district
+  const sites = [], lightingSites = []
 
   function site(lat, lon, r, angle = downtown) {
     center = { x: (lon + 81.66) * 96150, z: (30.325 - lat) * 110900, r }
+    // Record safe batch breaks for the live camera. Keep the original
+    // contiguous meshes for collision surveys and fixed-map tooling.
+    if (partition && (!district || Math.hypot(center.x - district.x, center.z - district.z) > 410)) {
+      sites.push(positions.length / 3)
+      lightingSites.push(windowsAtNight.length / 3)
+      district = center
+    }
     if (r > 0) exclusions.push(center)
     cos = Math.cos(angle)
     sin = Math.sin(angle)
@@ -110,8 +134,31 @@ export function addLandmarks(scene) {
       [0x38758d, 0x315c78],
     ].map(([base, tint]) => [base, new Color(tint)]),
   )
-  function triangle(a, b, c) {
-    const glow = emissions.get(paint.getHex())
+  // The district batches share a material. Tag glass at assembly time, before
+  // adding color gradients, so signs, roofs and stone bands remain matte.
+  const windowTints = new Set([
+    glass, 0x236789, 0x366783, 0x538eaa, 0x36627b, 0x6da2b0,
+    0x38758d, 0x38637c, 0x76a2a4, 0x669894, 0x346681, 0x285671, 0x2a6179,
+    // One Tower Court and Four Seasons, see the two pane palettes in shipyards.js.
+    0x2c6474, 0x437e88, 0x43878d, 0x326f7c, 0x48888c,
+    0x5892a6, 0x649dab, 0x74afb9, 0x84b9be, 0x568aa0,
+  ])
+  function triangle(a, b, c, pane = false, u0, u1, u2) {
+    const tint = paint.getHex()
+    const mask = (pane || windowTints.has(tint)) && (a[1] !== b[1] || a[1] !== c[1]) ? 255 : 0
+    glazing.push(mask, mask, mask)
+    if (!mask) glazingU.push(0, 0, 0)
+    else if (u0 !== u2) glazingU.push(u0, u1, u2)
+    else {
+      // Freestanding panes (e.g. balconies at the Shipyards) are emitted
+      // directly as triangles. Project in site space along their tangent.
+      const dy = b[1] - a[1], ey = c[1] - a[1]
+      const x = dy * (c[0] - a[0]) - ey * (b[0] - a[0])
+      const z = dy * (c[2] - a[2]) - ey * (b[2] - a[2])
+      const length = Math.hypot(x, z) || 1
+      for (const p of [a, b, c]) glazingU.push(((p[0] - center.x) * x + (p[2] - center.z) * z) / length)
+    }
+    const glow = emissions.get(tint)
     if (glow) {
       windowsAtNight.push(...a, ...b, ...c)
       for (let i = 0; i < 3; i++) windowColors.push(glow.r, glow.g, glow.b)
@@ -120,23 +167,42 @@ export function addLandmarks(scene) {
     for (let i = 0; i < 3; i++) colors.push(paint.r, paint.g, paint.b)
   }
 
+  // Mullions interrupt the curved hotel glass, so adjacent panes cannot
+  // share vertices. Carry the radial normal across each interruption.
+  function windowPanel(a, b, c, d, start, end, left, right) {
+    if (left) curvedPanes.push({ first: glazing.length, left, right })
+    triangle(a, b, c, true, start, start, end)
+    triangle(a, c, d, true, start, end, end)
+  }
+
   // Stitch successive contours. Traversing an outer wall upwards or an inner
   // wall downwards gives outward-facing triangles, including sloping terraces.
-  function wall(from, to, color) {
+  function wall(from, to, color, pane = false) {
     paint.setHex(color)
+    // Accumulate metres along the wall. Deriving U from the interpolated
+    // normal would stretch reflections around a bow far from the map origin.
+    const glazed = pane || windowTints.has(color)
+    let u = 0
     for (let i = 0; i < from.length; i++) {
       const j = (i + 1) % from.length
-      triangle(from[i], to[i], to[j])
-      triangle(from[i], to[j], from[j])
+      const next = glazed ? u + Math.hypot(from[j][0] - from[i][0], from[j][2] - from[i][2]) : 0
+      triangle(from[i], to[i], to[j], pane, u, u, next)
+      triangle(from[i], to[j], from[j], pane, u, next, next)
+      u = next
     }
   }
 
-  function cap(top, color) {
+  function cap(top, color, concave = false) {
     paint.setHex(color)
+    if (concave) {
+      const ring = top.map(([x, , z]) => new Vector2(x, z))
+      for (const [a, b, c] of ShapeUtils.triangulateShape(ring, [])) triangle(top[a], top[c], top[b])
+      return
+    }
     for (let i = 1; i < top.length - 1; i++) triangle(top[0], top[i + 1], top[i])
   }
 
-  function block(width, depth, base, roof, color, { x = 0, z = 0, bevel = 0, scale = 1 } = {}) {
+  function block(width, depth, base, roof, color, { x = 0, z = 0, bevel = 0, scale = 1, pane = false } = {}) {
     const a = width / 2,
       b = depth / 2,
       u = a - bevel,
@@ -163,15 +229,27 @@ export function addLandmarks(scene) {
       corners.map(([i, j]) => point(x + i, base, z + j)),
       top,
       color,
+      pane,
     )
     cap(top, color)
+  }
+
+  function litPane(x, z, y, u, v, height, seed) {
+    if (seed < 0.4) return
+    paint.setHex(seed > 0.92 ? 0x8ee5ff : seed > 0.72 ? 0xffcb7b : 0xffecbf)
+    const a = point(x - u, y, z - v),
+      b = point(x + u, y, z + v)
+    const c = point(x + u, y + height, z + v),
+      d = point(x - u, y + height, z - v)
+    windowsAtNight.push(...a, ...b, ...c, ...a, ...c, ...d)
+    for (let i = 0; i < 6; i++) windowColors.push(paint.r, paint.g, paint.b)
   }
 
   // Group floors into bands so windows read clearly from the overhead camera.
   function facade(w, d, base, roof, count, windows, trim, options = {}) {
     const step = (roof - base) / count
     const first = positions.length
-    block(w, d, base, roof, windows, options)
+    block(w, d, base, roof, windows, { ...options, pane: true })
     // Let the upper windows pick up sky and the lower floors reflect the quay.
     // The gradient uses the existing wall vertices and leaves the trim solid.
     const reflection = new Color(windows).lerp(new Color(0x9be5e6), 0.17)
@@ -186,15 +264,7 @@ export function addLandmarks(scene) {
       }
     }
     // Limit the lit panes to glass, leaving the floor slabs and corners dark.
-    const { x = 0, z = 0, bevel = 0, band = 0.29, mullions = count >= 10 } = options
-    const pane = (dx, dz, y, u, v) => {
-      const a = point(x + dx - u, y, z + dz - v),
-        b = point(x + dx + u, y, z + dz + v)
-      const c = point(x + dx + u, y + step * 0.42, z + dz + v),
-        d = point(x + dx - u, y + step * 0.42, z + dz - v)
-      windowsAtNight.push(...a, ...b, ...c, ...a, ...c, ...d)
-      for (let i = 0; i < 6; i++) windowColors.push(paint.r, paint.g, paint.b)
-    }
+    const { x = 0, z = 0, bevel = 0, band = 0.29, ledge = 1, mullions = count >= 10 } = options
     for (let i = 0; i < count; i++)
       for (const side of both) {
         const y = base + (i + 0.12) * step
@@ -202,16 +272,14 @@ export function addLandmarks(scene) {
           const extent = (n ? d : w) / 2 - bevel
           for (let k = 2.65; k < extent * 2 - 1.8; k += 5.4) {
             const seed = Math.sin(center.x * 3 + k * 11.24 + i * 55.2 + side * 6.6 + n * 8.8)
-            if (seed < 0.4) continue
-            paint.setHex(seed > 0.92 ? 0x8ee5ff : seed > 0.72 ? 0xffcb7b : 0xffecbf)
-            if (n) pane(side * (w / 2 + 0.14), k - extent, y, 0, -side * 1.8)
-            else pane(k - extent, side * (d / 2 + 0.14), y, side * 1.8, 0)
+            if (n) litPane(x + side * (w / 2 + 0.14), z + k - extent, y, 0, -side * 1.8, step * 0.42, seed)
+            else litPane(x + k - extent, z + side * (d / 2 + 0.14), y, side * 1.8, 0, step * 0.42, seed)
           }
         }
       }
     for (let i = 1; i <= count; i++) {
       const y = base + step * i
-      block(w + 2, d + 2, y - step * band, y + 0.3, i === count ? white : trim, options)
+      block(w + 2 * ledge, d + 2 * ledge, y - step * band, y + 0.3, i === count ? white : trim, options)
     }
     if (mullions) {
       // Thin vertical mullions catch light between the heavier horizontal slabs.
@@ -219,6 +287,64 @@ export function addLandmarks(scene) {
         nz = Math.floor((d / 2 - bevel - 2) / 6.5)
       for (let u = -nx; u <= nx; u++) block(0.5, d + 0.88, base, roof, 0x76a7b0, { x: x + u * 6.5, z })
       for (let v = -nz; v <= nz; v++) block(w + 0.88, 0.5, base, roof, 0x76a7b0, { x, z: z + v * 6.5 })
+    }
+  }
+
+  // Non-rectangular towers. Keep the glass and spandrels edge-to-edge,
+  // so even the short returns between adjacent corner offices read cleanly.
+  function tower(outline, base, roof, floors, tint, trim, band, crown, arc = 0) {
+    const ring = (y) => outline.map(([x, z]) => point(x, y, z))
+    const step = (roof - base) / floors
+    const sky = new Color(tint).lerp(new Color(0xb4edf3), 0.17)
+    let below = ring(base)
+    for (let i = 0; i < floors; i++) {
+      const y = base + step * (i + 1)
+      const glassTop = ring(y - band)
+      for (let j = 1; j < arc; j++) smoothJoins.push(glazing.length + j * 6)
+      wall(below, glassTop, new Color(tint).lerp(sky, i / floors).getHex(), true)
+      below = ring(y)
+      wall(glassTop, below, trim)
+    }
+    const top = ring(roof + crown)
+    wall(below, top, trim)
+    paint.setHex(white)
+    for (const [a, b, c] of ShapeUtils.triangulateShape(outline.map(([x, z]) => new Vector2(x, z)), []))
+      triangle(top[a], top[c], top[b])
+
+    outline.forEach(([x, z], j) => {
+      const [x1, z1] = outline[(j + 1) % outline.length]
+      const length = Math.hypot(x1 - x, z1 - z)
+      const dx = (x1 - x) / length, dz = (z1 - z) / length
+      const panes = Math.max(1, Math.round(length / 5.4)), pitch = length / panes
+      for (let k = 0; k < panes; k++) {
+        const a = x + dx * k * pitch, b = z + dz * k * pitch
+        block(0.54, 0.54, base, roof, 0x9eb6be, { x: a, z: b })
+        for (let i = 0; i < floors; i++) {
+          const seed = Math.sin(center.x * 3 + (j * 19 + k) * 11.24 + i * 55.2)
+          litPane(a + dx * pitch / 2 + dz * 0.14, b + dz * pitch / 2 - dx * 0.14,
+            base + step * (i + 0.12), -dx * pitch * 0.34, -dz * pitch * 0.34, step * 0.42, seed)
+        }
+      }
+    })
+  }
+
+  function mechanicalDeck(x, z, y, width, depth) {
+    const slate = 0x455763
+    block(width, depth, y, y + 3, 0xa3afaf, { x, z, bevel: 1 })
+    for (const side of both) {
+      for (let i = -1; i <= 1; i++)
+        block(width - 2, .16, y + 1.25 + .52 * i, y + 1.5 + .52 * i, slate, { x, z: z + side * depth / 2 })
+    }
+    block(width + .3, depth + .3, y + 3, y + 3.35, 0xdbe0db, { x, z, bevel: 1 })
+    const fans = Math.floor(width / 8)
+    for (let i = 0; i < fans; i++) {
+      const u = x + width * ((i + .5) / fans - .5)
+      for (const side of both) {
+        const v = z + side * depth * .22
+        disk(u, v, 2.74, y + 3.35, y + 3.75, steel, 14)
+        disk(u, v, 2.38, y + 3.75, y + 3.82, slate, 14)
+        disk(u, v, .58, y + 3.82, y + 3.98, 0x93a09e, 8)
+      }
     }
   }
 
@@ -231,28 +357,45 @@ export function addLandmarks(scene) {
       block(3.4, 4, 15, 226, 0xb8d1cf, { x, z: 26 * sign })
       block(4, 3.4, 15, 226, 0xb8d1cf, { x: 27 * sign, z: x })
     }
-    block(7, 37, 15, 230, 0x133956, { x: sign * 24 })
+    block(4, 6, 15, 229, 0x133956, { x: sign * 26 })
   }
   for (let i = 0; i < 4; i++) {
     const size = 51 - i * 9,
       start = 221 + i * 10
-    block(size, size - 2, start - 1, start + 8, blue, { bevel: 6 })
+    block(size, size - 2, start - 1, start + 8, blue, { bevel: 6, pane: true })
+    for (const sign of both) {
+      for (const k of [-1, 0, 1]) {
+        const u = k * (size / 2 - 7.5)
+        block(1.2, 1.5, start - 1, start + 8, steel, { x: u, z: (size / 2 - 1) * sign })
+        block(1.5, 1.2, start - 1, start + 8, steel, { z: u, x: size / 2 * sign })
+      }
+    }
     block(size + 2, size, start + 8, start + 10, i > 1 ? white : 0xb8d1cf, { bevel: 6 })
   }
   block(18, 16, 261, 272, ivory, { bevel: 4, scale: 0.38 })
   block(2, 2, 272, 276, clay)
 
-  // 1 Independent Square, with its flared base and four pale concrete piers.
+  // 1 Independent Square. The shaft narrows to a 167:97 rectangle above
+  // the raked glass. Interpolate the two spans independently up the plinth.
+  // https://www.southlandholdings.com/featured-projects/independent-square/
   site(30.3259, -81.65892, 52)
   block(91, 78, 0, 9, ivory)
-  block(87, 74, 9, 46, glass, { scale: 0.67 })
-  facade(58, 49, 46, 219, 17, 0x277f9f, 0x235f7b, { band: 0.074, mullions: false })
+  const plinth = (y, offset) => {
+    const t = (46 - y) / 37, x = 29 + 14.5 * t + offset, z = 17 + 20 * t + offset
+    return [[x, z], [-x, z], [-x, -z], [x, -z]].map(([a, b]) => point(a, y, b))
+  }
+  wall(plinth(9, 0), plinth(46, 0), glass)
+  for (let i = 1; i <= 6; i++) {
+    const y = 9 + 37 * i / 6
+    wall(plinth(y - 0.48, 0.23), plinth(y, 0.23), 0xabc6ca)
+  }
+  facade(58, 34, 46, 219, 23, 0x277f9f, 0x235f7b, { band: 0.074, mullions: false })
   for (let i = -3; i <= 3; i++) {
-    block(0.92, 51.4, 46, 219, 0xbad9d3, { x: 6 * i })
-    block(60.4, 0.92, 46, 219, 0xbad9d3, { z: 5 * i })
+    block(0.68, 36.4, 46, 219, 0xbad9d3, { x: 6 * i })
+    block(60.4, 0.68, 46, 219, 0xbad9d3, { z: 3.5 * i })
     for (const side of both) {
-      beam([i * 9, 9, side * 37.3], [i * 6, 46, side * 25], 0.9, 0.96, steel)
-      beam([side * 43.8, 9, i * 7.5], [side * 29.4, 46, i * 5], 0.9, 0.96, steel)
+      beam([i * 9, 9, side * 37.3], [i * 6, 46, side * 17.3], 0.78, 0.96, steel)
+      beam([side * 43.8, 9, i * 7.5], [side * 29.4, 46, i * 3.5], 0.78, 0.96, steel)
     }
   }
   for (const i of both)
@@ -265,14 +408,14 @@ export function addLandmarks(scene) {
           [-3.5, -4],
           [3.5, -4],
         ].map(([u, v]) => point(i * x + u, y, j * z + v))
-      wall(pier(42, 9, 35), pier(27, 46, 23), white)
-      block(7, 8, 46, 225, white, { x: i * 27, z: j * 23 })
+      wall(pier(42, 9, 35), pier(27, 46, 15.5), white)
+      block(7, 8, 46, 225, white, { x: i * 27, z: j * 15.5 })
     }
-  block(60.7, 52, 216.9, 219, blue)
-  block(62, 54, 219, 229, white)
-  block(62.5, 54.5, 228, 229.2, ivory)
-  block(52, 44, 229.2, 230, steel)
-  block(28, 31, 230, 235, ivory, { x: 4 })
+  block(60.7, 37, 216.9, 219, blue)
+  block(62, 39, 219, 229, white)
+  block(62.5, 39.5, 228, 229.2, ivory)
+  block(52, 31, 229.2, 230, steel)
+  block(28, 23, 230, 235, ivory, { x: 4 })
   block(2.3, 2.3, 235, 266, stone, { x: 8 })
   block(2, 2, 235, 249, steel, { z: -8 })
   for (const side of both) {
@@ -281,43 +424,13 @@ export function addLandmarks(scene) {
     for (const x of [-35, -18, 18, 35]) palm(x, side * 43, 0, 13)
   }
 
-  // VyStar's east and west signs face the approaches to downtown. The four
-  // balcony edges and blue uplights face the river and the opposite block.
-  // https://lightaz.com/led-project-details/vystar-credit-union-tower?p=3520
-  site(30.325907, -81.65995, 40)
-  block(66, 67, 0, 19, stone)
-  facade(50, 51, 19, 128, 11, glass, stone, { bevel: 6 })
-  for (let i = 0; i < 4; i++) {
-    const size = 48 - i * 6,
-      y = 128 + i * 7
-    block(size, size, y, y + 5, blue, { bevel: 4 })
-    block(size + 1, size + 1, y + 5, y + 7, ivory, { bevel: 4 })
-    for (const side of both) {
-      const z = (side * size) / 2
-      // Use the building light pass so the fixtures fade up at dusk.
-      block(size - 8, 0.6, y + 0.6, y + 4.25, 0xc8deea, { z })
-      block(size - 7, 0.8, y + 4.25, y + 5, 0xe7f2f4, { z })
-    }
-  }
-  for (const side of both) {
-    block(1.8, 36, 128.3, 135, blue, { x: side * 24.8 })
-    sign('VyStar', side * 25.8, 131.65, 0, 31, 6.7, (side * Math.PI) / 2, white, blue)
-  }
-  block(25, 25, 156, 157, white)
-
-  // Keep the beveled EverBank Center podium north of Central's platform.
-  site(30.3277, -81.66232, 49, -0.55)
-  block(83, 64, 0, 17, stone, { bevel: 14 })
-  facade(63, 46, 17, 176, 16, blue, stone)
-  facade(46, 54, 17, 182, 16, blue, stone)
-  block(47, 55, 181, 188, white)
-  block(29, 36, 188, 192, stone)
-
   // Riverplace Tower. The exposed frame at the corners wraps an inset lobby.
   site(30.31934, -81.65673, 43, 0.085)
   block(69, 68, 0, 6, ivory)
-  block(37, 37, 6, 21, blue)
-  facade(49, 49, 21, 179, 26, 0x154d6c, white, { mullions: false })
+  block(37, 37, 6, 21, blue, { pane: true })
+  // Riverplace's deep prestressed edge beams project past the columns.
+  // https://riverplacetower.com/property-history/
+  facade(49, 49, 21, 179, 26, 0x154d6c, white, { mullions: false, ledge: 3.45 })
   for (let i = -4; i <= 4; i++) {
     block(0.65, 49.7, 21, 179, steel, { x: i * 4.1 })
     block(49.7, 0.65, 21, 179, steel, { z: i * 4.1 })
@@ -337,6 +450,12 @@ export function addLandmarks(scene) {
     }
   block(54, 54, 179, 186, ivory)
   block(36, 35, 186, 188, stone)
+  for (const edge of both) {
+    block(51, 0.8, 186, 187.25, white, { z: edge * 25.5 })
+    block(0.8, 51, 186, 187.25, white, { x: edge * 25.5 })
+    block(12, 25, 188, 189.8, steel, { x: edge * 8 })
+    for (const z of [-6, 6]) disk(edge * 8, z, 4.4, 189.8, 190, blue, 12)
+  }
   // The two long signs sit between the outer piers on the river and street faces.
   // https://www.jaxdailyrecord.com/news/2019/nov/03/helicopter-lifts-new-signage-as-ameris-bank-rebrands-at-riverplace-tower/
   for (const edge of both) {
@@ -360,8 +479,19 @@ export function addLandmarks(scene) {
 
   // The older Prudential tower has broad limestone end walls.
   site(30.31744, -81.66352, 64, -0.89)
-  facade(86, 40, 0, 119, 11, steel, ivory)
-  for (const sign of both) block(7, 45, 0, 124, ivory, { x: 41 * sign })
+  facade(86, 40, 0, 119, 21, 0x658ea1, ivory, { mullions: false, band: 0.33 })
+  for (let i = -8; i <= 8; i++) block(0.88, 41.25, 0, 119, white, { x: i * 4.4 })
+  for (const sign of both) {
+    block(6.4, 45, 0, 120, ivory, { x: 41 * sign })
+    block(7, 45, 120, 124, ivory, { x: 41 * sign })
+    for (let i = -5; i <= 5; i++) {
+      block(0.22, 3.74, 1, 120, i % 3 ? 0xf3dfc4 : 0xead6bb, { x: 44.29 * sign, z: i * 3.86 })
+    }
+    for (let i = 1; i <= 21; i++) {
+      const y = 119 * i / 21
+      block(0.22, 42.4, y - 0.19, y, 0xcab298, { x: 44.38 * sign })
+    }
+  }
   block(59, 32, 119, 127, ivory)
   block(29, 23, 127, 134, stone)
 
@@ -376,16 +506,29 @@ export function addLandmarks(scene) {
   }
 
   // Other skyline anchors. Each row specifies the footprint, height and palette.
-  for (const [lat, lon, angle, w, d, h, windows, trim] of [
+  for (const [lat, lon, angle, w, d, h, windows, trim, curved] of [
     [30.32582, -81.66149, -0.51, 45, 49, 124, 0x8a817f, ivory], // One Enterprise
     [30.327351, -81.660913, downtown, 53, 47, 111, blue, steel], // 200 W Forsyth, inside the Johnson Park bend
     [30.324652, -81.652367, downtown, 72, 37, 106, steel, ivory], // Berkman Plaza
     [30.324104, -81.655563, downtown, 129, 42, 89, steel, ivory], // Hyatt Regency
     [30.31984, -81.67584, -1.19, 75, 42, 117, glass, white], // Florida Blue
-    [30.32043, -81.67244, 0.83, 96, 44, 85, aqua, 0xb0d8d8], // FIS
+    [30.32043, -81.67244, 0.83, 96, 44, 85, 0x3185a2, 0xc6dbd8, true], // FIS
   ]) {
     site(lat, lon, Math.hypot(w, d) / 2 + 4, angle)
     block(w + 9, d + 9, 0, 10, trim)
+    if (curved) {
+      // FIS has one sweeping blue curtain wall facing the river.
+      // https://www.gensler.com/projects/fis-headquarters
+      const bow = Array.from({ length: 21 }, (_, i) => {
+        const u = i / 10 - 1
+        return [u * 47, -16.5 - 8 * (1 - u * u)]
+      })
+      bow.push([47, 14], [39, 21], [-39, 21], [-47, 14])
+      tower(bow, 10, h, 11, windows, trim, 0.67, 1.5, 20)
+      mechanicalDeck(0, 5, h + 1.5, 54, 19)
+      sign('FIS', 34, h - 4, -20.95, 13, 6.5, Math.PI - .24, 0xffffff)
+      continue
+    }
     facade(w, d, 10, h, Math.round(h / 10), windows, trim)
     block(w * 0.58, d * 0.5, h, h + 6, stone)
     for (const sign of both) block(4, d + 3, 10, h, trim, { x: w * 0.42 * sign })
@@ -469,7 +612,6 @@ export function addLandmarks(scene) {
 
     // Upper sideline decks, aisles, suite windows and exterior concrete ribs.
     block(37, 150, 0, 25, ivory, { x: sign * 99, bevel: 13 })
-    block(12, 135, 25, 53, ivory, { x: sign * 111, bevel: 5 })
     for (let i = 0; i < 16; i++) {
       const x = sign * (81.3 + i * 1.6),
         y = 29.2 + i * 1.48
@@ -483,11 +625,9 @@ export function addLandmarks(scene) {
     block(9, 131, 26, 28.4, teal, { x: sign * 80.8 })
     block(9.1, 131.2, 28.4, 28.8, white, { x: sign * 80.8 })
     for (let z = -54; z <= 54; z += 12) {
-      block(3.9, 2.2, 0, 52.9, stone, { x: sign * 116.6, z })
+      block(3.9, 2.2, 0, 25, stone, { x: sign * 116.6, z })
       block(0.8, 0.82, 18, 26.1, ivory, { x: sign * 76.8, z })
     }
-    block(15, 136, 53, 55, white, { x: sign * 111, bevel: 5 })
-    block(6, 117, 55, 58, steel, { x: sign * 112 })
 
     // Both faces of the five-metre housing have a flush video screen.
     const z = sign * 112
@@ -502,6 +642,7 @@ export function addLandmarks(scene) {
     for (const x of [-54.6, 54.6]) block(1.42, 6.4, 27.7, 50.3, steel, { x, z })
   }
 
+  addStadiumStructure({ block, beam, both })
   // The stadium name sits above the glazed club entrances. Keep these
   // static panels independent of the two double-sided video boards.
   // https://static.www.nfl.com/league/apps/league-site/media-guides/2025/JAX.pdf#page=7
@@ -539,6 +680,9 @@ export function addLandmarks(scene) {
         )
       })
     const top = outline(bottom + height)
+    if (windowTints.has(color)) {
+      for (let i = 0; i < 20; i++) if (i % 5) smoothJoins.push(glazing.length + i * 6)
+    }
     wall(outline(bottom), top, color)
     cap(top, color)
   }
@@ -666,12 +810,31 @@ export function addLandmarks(scene) {
     const geometry = new BufferGeometry()
     geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
     geometry.setAttribute('color', new Float32BufferAttribute(colors, 3))
+    geometry.setAttribute('glazing', new Uint8BufferAttribute(glazing, 1, true))
+    geometry.setAttribute('glazingU', new Float32BufferAttribute(glazingU, 1))
     geometry.computeVertexNormals()
+    // wall() emits two unindexed triangles per segment. Average just the
+    // three copies on each side of a curved seam, leaving the ends sharp.
+    const normal = geometry.attributes.normal
+    for (const i of smoothJoins) {
+      const x = normal.getX(i - 4) + normal.getX(i), z = normal.getZ(i - 4) + normal.getZ(i)
+      const length = Math.hypot(x, z)
+      if (length) for (const j of [-4, -3, -2, 0, 1, 5]) normal.setXYZ(i + j, x / length, 0, z / length)
+    }
+    smoothJoins.length = 0
+    for (const { first, left, right } of curvedPanes) {
+      for (const j of [0, 1, 3]) normal.setXYZ(first + j, left[0], 0, left[1])
+      for (const j of [2, 4, 5]) normal.setXYZ(first + j, right[0], 0, right[1])
+    }
+    curvedPanes.length = 0
     const mesh = new Mesh(geometry, material)
     mesh.name = name
     mesh.castShadow = mesh.receiveShadow = true
+    partition?.(mesh, sites)
+    sites.length = 0
     scene.add(mesh)
-    positions.length = colors.length = 0
+    positions.length = colors.length = glazing.length = glazingU.length = 0
+    return mesh
   }
   const kit = {
     finish,
@@ -684,6 +847,7 @@ export function addLandmarks(scene) {
     facade,
     both,
     triangle,
+    windowPanel,
     paint,
     terrace,
     beam,
@@ -693,10 +857,23 @@ export function addLandmarks(scene) {
     lamp,
   }
   finish('Jacksonville landmarks')
+  // Keep the lower-resolution buildings in one batch for the map. The
+  // near view changes this batch and its signs together, even at night.
+  const firstBay = scene.children.length
+  bayMap(kit, buildings)
+  finish('Central to Ocean Street')
+  scene.userData.bayMap = scene.children.slice(firstBay)
   addDowntown(kit)
+  addBayElbow(kit)
   finish('East Bay, Forsyth and CSX')
   addNeighborhoods(kit)
   finish('Neighborhood landmarks')
+  addBrooklyn(kit)
+  finish('Brooklyn and the Northbank Riverwalk')
+  addWestRiverfront(kit)
+  addWestHouses(kit)
+  addAvondale(kit)
+  finish('St. Johns Avenue · Shoppes of Avondale')
   addCampuses(kit)
   finish('University and college campuses')
   addAirports(kit)
@@ -707,6 +884,23 @@ export function addLandmarks(scene) {
   finish('Regency Square Mall and bus plaza')
   addDailysPlace(kit)
   finish('Daily’s Place')
+  site(stadium.lat, stadium.lon, 0, stadium.angle)
+  stadiumTowers(kit)
+  finish('Open-air light towers')
+  const towers = scene.children.at(-1)
+  futureTerrace(kit)
+  finish('EverBank concourse')
+  const concourse = scene.children.at(-1)
+  const startRoof = scene.children.length
+  futureRoof(kit)
+  finish('EverBank canopy frame')
+  const roof = scene.children.slice(startRoof)
+  scene.userData.stadiumDesign = (future, cutaway) => {
+    towers.visible = !future
+    concourse.visible = future
+    for(const part of roof) part.visible = future && !cutaway
+  }
+  scene.userData.stadiumDesign(true, false)
   addArenaDistrict(kit)
   finish('VyStar Veterans Memorial Arena and VyStar Ballpark')
   addRiverParks(kit)
@@ -729,6 +923,7 @@ export function addLandmarks(scene) {
     }),
   )
   lights.name = 'Illuminated windows and venues'
+  partition?.(lights, lightingSites)
   lights.visible = false
   scene.userData.officeLights = lights
   scene.add(lights)

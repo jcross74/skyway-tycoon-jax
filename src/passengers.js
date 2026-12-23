@@ -1,16 +1,25 @@
 // Paths use the station's local coordinates. The south platform is the
 // reference. The other entrance is a half-turn away, including its stairs.
-import { miniature } from './models.js'
-import { buildWalker, fanOutfits, walkingStep } from './riders.js'
-import { platformHeight as deck, treadDepth } from './platform.js'
+import { Object3D } from 'three'
+import { fanOutfits, walkingStep } from './riders.js'
+import { platformHeight as deck, treadDepth, riserHeight } from './platform.js'
 import { railScale, trackOffset, railLevel } from './guideways.js'
 
 const ground = 0.22
 const walkSpeed = 3.05
-const stairSpeed = 1.43
+const front = 6.17,
+  rearSpot = front + walkingStep,
+  aisleZ = 8.67
+const stairSpeed = treadDepth * 1.96
 const doorCenters = [-23.4, -6.6, 6.6, 23.4]
 const wardrobe = [1, 5, 11, 7, 0, 16, 9, 12, 15, 10, 8]
 const clamp = (v) => Math.min(1, Math.max(0, v))
+function smooth(v) {
+  const t = clamp(v)
+  return t * t * (3 - 2 * t)
+}
+const turn = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * smooth(t)
+const cycle = (steps) => (steps * 0.5 - Math.floor(steps * 0.5)) % 1
 
 // Timing is measured from the instant the door panels reach the open stops.
 export const doorMotion = 0.82
@@ -19,7 +28,7 @@ export const dwell = 3.4
 export const openHalf = dwell - doorDelay - doorMotion
 const closedAt = 2 * openHalf + doorMotion
 
-function path(points) {
+function path(points, exitSlot = 0) {
   const segments = []
   let time = 0,
     distance = 0
@@ -31,64 +40,130 @@ function path(points) {
       dy = endY - y
     const length = Math.hypot(dx, dz)
     const slope = Math.abs(dy) > 1 ? Math.sign(dy) : 0
-    const duration = length / (slope ? stairSpeed : walkSpeed)
+    // Let a busy vestibule feed into one stair lane. Increase the gap
+    // between riders as they walk along the guardrail, clear of the doors.
+    const merge = exitSlot && x === -35.08 && dx === 0 ? exitSlot * 0.41 : 0
+    const duration = length / (slope ? stairSpeed : walkSpeed) + merge
     segments.push({ x, z, y, dx, dz, dy, slope, length, duration, distance, time, yaw: Math.atan2(dx, dz) })
     time += duration
     distance += length
   }
-  return { segments, time }
+  // Anchor the gait to the treads. Fit a whole number of steps to
+  // each lane around the return landing.
+  const flights = segments.filter((leg) => leg.slope)
+  let steps = -(flights[0]?.distance ?? 0) / walkingStep
+  for (const leg of segments) {
+    const next = flights.find((flight) => flight.distance > leg.distance)
+    const prev = flights.findLast((flight) => flight.distance < leg.distance)
+    const span = next && prev ? next.distance - (prev.distance + prev.length) : 0
+    leg.step = leg.slope ? treadDepth : span ? span / Math.round(span / walkingStep) : walkingStep
+    leg.steps = leg.slope ? Math.round(steps) : steps
+    steps = leg.steps + leg.length / leg.step
+  }
+  // Round only level corners. Do not cut across a riser, railing or sill.
+  for (let i = 1; i < segments.length; i++) {
+    const a = segments[i - 1],
+      b = segments[i]
+    if (a.yaw === b.yaw) continue
+    if (b.slope) {
+      a.stairYaw = b.yaw
+      continue
+    }
+    if (a.slope) continue
+    const radius = Math.min(0.56, 0.48 * a.length, 0.48 * b.length)
+    a.exit = b.entry = {
+      radius,
+      from: a.yaw,
+      to: b.yaw,
+      x: b.dx / b.length - a.dx / a.length,
+      z: b.dz / b.length - a.dz / a.length,
+    }
+  }
+  return { segments, time, flights }
 }
 
-function sample(route, t) {
+// Ease into and out of a walk without changing the time of any waypoints
+// outside the first/last fraction of a second. A hold splits a walk into
+// independent intervals. Sampling a paused clock always returns the same pose.
+function sample(route, t, from = 0, until = route.time) {
+  const ramp = Math.min(0.32, (until - from) / 2)
+  const age = Math.max(0, t - from),
+    left = Math.max(0, until - t)
+  const edge = Math.min(age, left)
+  const stride = ramp > 0 ? smooth(edge / ramp) : 0
+  const offset = edge < ramp ? edge * (1 - edge / ramp) ** 3 : 0
+  const time = Math.min(until, Math.max(from, t)) + (age < left ? -offset : offset)
   const list = route.segments
-  const i = list.findIndex((s) => t < s.time + s.duration)
-  const leg = list[i < 0 ? list.length - 1 : i]
-  const f = clamp((t - leg.time) / leg.duration)
-  const slope = leg.slope
-  const advance = f * leg.length
-  // Turn the shoulders over a few steps instead of snapping at the landing.
-  let yaw = leg.yaw
-  if (i >= 0) {
-    const turn = (other, weight) => {
-      const delta = other.yaw - leg.yaw
-      yaw += Math.atan2(Math.sin(delta), Math.cos(delta)) * weight * 0.5
-    }
-    if (i > 0) turn(list[i - 1], clamp(1 - (f * leg.duration) / 0.19))
-    if (i + 1 < list.length) turn(list[i + 1], clamp(1 - ((1 - f) * leg.duration) / 0.19))
+  const leg = list.find((s) => time < s.time + s.duration) ?? list.at(-1)
+  const advance = clamp((time - leg.time) / leg.duration) * leg.length
+  const phase = cycle(leg.steps + advance / leg.step)
+  let distance = leg.distance + advance
+  const flight = route.flights.find(
+    (s) => distance >= s.distance - walkingStep && distance <= s.distance + s.length + walkingStep,
+  )
+  // Shorten the last stride into each flight and the first stride out.
+  // Match velocity at the riser without changing cadence or tread timing.
+  if (flight && !leg.slope) {
+    const before = distance < flight.distance
+    const gap = before ? flight.distance - distance : distance - flight.distance - flight.length
+    const ramp = Math.min(walkingStep, leg.length)
+    if (gap < ramp) distance += (before ? 1 : -1) * gap * (1 - stairSpeed / walkSpeed) * (1 - gap / ramp) ** 3
   }
+  const f = clamp((distance - leg.distance) / leg.length)
+  let yaw = leg.yaw,
+    x = leg.x + leg.dx * f,
+    z = leg.z + leg.dz * f
+  const corner = f < 0.5 ? leg.entry : leg.exit
+  if (corner) {
+    const gap = Math.min(advance, leg.length - advance)
+    if (gap < corner.radius) {
+      // Quadratic tangent fillet, expressed as an offset from either leg.
+      const bend = (corner.radius - gap) ** 2 / (4 * corner.radius)
+      x += corner.x * bend
+      z += corner.z * bend
+      yaw = turn(corner.from, corner.to, 0.5 + ((f < 0.5 ? 0.5 : -0.5) * gap) / corner.radius)
+    }
+  }
+  if (leg.stairYaw != null && f > 0.5) yaw = turn(yaw, leg.stairYaw, f * 2 - 1)
   return {
-    x: leg.x + leg.dx * f,
-    z: leg.z + leg.dz * f,
-    y: leg.y + leg.dy * f,
+    x,
+    z,
     yaw,
-    slope,
-    phase:
-      i < 0 ? -1 : (slope ? advance / (2 * treadDepth) : (leg.distance + advance) / (2 * walkingStep)) % 1,
+    y: leg.y + leg.dy * (leg.slope ? f : smooth(f)),
+    slope: leg.slope,
+    phase: t < from || t >= until ? -1 : phase,
+    stride,
+    cycle: phase,
+    stairSlope: flight?.slope ?? 0,
+    upper: flight && Math.max(flight.y, flight.y + flight.dy) === deck,
+    entered: flight ? distance - flight.distance : Infinity,
+    remaining: flight ? flight.distance + flight.length - distance : Infinity,
   }
 }
 
 function routes(x, slot) {
-  // Side-by-side traffic has room to turn at the gap in the platform railing.
-  const up = 17.95,
-    down = slot === 1 ? 19.65 : 20.9
-  const exitX = slot === 1 ? 7.15 : 8.6
+  // Use concentric turns on the landing so incoming and departing riders
+  // can walk past each other. Both directions stay to their right.
+  const landing = (radius, direction) =>
+    Array.from({ length: 9 }, (_, i) => {
+      const angle = (i / 8) * Math.PI
+      return [-3 + Math.sin(angle) * radius, 20 + direction * Math.cos(angle) * radius, deck / 2]
+    })
   const queueX = x + 1.46 + slot * 1.54
   const climb = path([
-    [1, 3, ground],
-    [5.85, 8, ground],
-    [5.85, 17.1, ground],
-    [5, up, 0],
-    [-11, up, deck / 2],
-    [-15, up, deck / 2],
-    [-31, up],
-    [-31.9, up],
-    [-32.65, 17.2],
+    [-35, 3, ground],
+    [-35, 21.7, ground],
+    [-33.95, 22.75, ground],
+    [-31, 22.75, 0],
+    ...landing(2.75, 1),
+    [-31, 17.25],
+    [-32.65, 17.25],
     [-32.65, 10.92],
     [-31.68, 9.95],
     [queueX - 0.82, 9.95],
     [queueX, 9.13],
-    [queueX, 7.65],
-    [queueX, 6.17],
+    [queueX, rearSpot],
+    [queueX, front],
   ])
   // A busy doorway holds two people at the back of the vestibule and
   // one at the front. The first person off clears the way for the others.
@@ -98,34 +173,35 @@ function routes(x, slot) {
     [x, 2.6, deck + 0.08],
   ]
   const board = path([
-    ...(slot ? [[queueX, 6.17]] : []),
-    [x + 1.46, 6.17],
-    [x + 0.2, 4.98],
-    [x + 0.2, 3.85, deck + 0.13],
+    ...(slot ? [[queueX, front]] : []),
+    [x + 1.46, front],
+    [x + 0.32, 4.98],
+    [x + 0.23, 3.85, deck + 0.13],
     inside[slot],
   ])
-  const leave = path([
-    inside[2 - slot],
-    [x - 0.33, 3.85, deck + 0.13],
-    [x - 0.33, 5],
-    [x - 0.33, 7.8],
-    [x - 1.12, 8.59],
-    [-34.1, 8.59],
-    [-35.08, 9.57],
-    [-35.08, down - 0.92],
-    [-34.16, down],
-    [-31, down],
-    [-15, down, deck / 2],
-    [-11, down, deck / 2],
-    [5, down, 0],
-    [exitX - 0.78, down, ground],
-    [exitX, down - 0.78, ground],
-    [exitX, 7.6, ground],
-    [exitX - 4.15, 3, ground],
-  ])
+  const leave = path(
+    [
+      inside[2 - slot],
+      [x - 0.33, 3.85, deck + 0.13],
+      [x - 0.33, 5],
+      [x - 0.33, aisleZ - 0.79],
+      [x - 1.12, aisleZ],
+      [-34.1, aisleZ],
+      [-35.08, 9.57],
+      [-35.08, 18.03],
+      [-34.16, 18.95],
+      [-31, 18.95],
+      ...landing(1.05, -1),
+      [-31, 21.05, 0],
+      [-32.22, 21.05, ground],
+      [-33, 20.27, ground],
+      [-33, 3, ground],
+    ],
+    slot,
+  )
   // Paths cross once where people joining the queue turn toward the track.
-  climb.crossing = { x: queueX, time: climb.time - (8.59 - 6.17) / walkSpeed }
-  leave.aisle = leave.segments.find((s) => s.z === 8.59 && s.dz === 0)
+  climb.crossing = { x: queueX, time: climb.time - (aisleZ - front) / walkSpeed }
+  leave.aisle = leave.segments.find((s) => s.z === aisleZ && s.dz === 0)
   return { climb, board, leave }
 }
 // Fill the center doors first, alternating platforms, before adding a
@@ -142,31 +218,46 @@ const paths = Array.from({ length: 3 }, (_, slot) =>
     }))
   }),
 ).flat()
-const positive = paths.filter(path => path.side === 1)
-const negative = paths.filter(path => path.side === -1)
-const queueStep = (7.65 - 6.17) / walkSpeed
+const positive = paths.filter((path) => path.side === 1)
+const negative = paths.filter((path) => path.side === -1)
+const queueStep = (rearSpot - front) / walkSpeed
 
-// Pause at the edge of the aisle when a group leaving another doorway
-// is about to pass. All walkers here travel at the same speed.
-function yieldToExits(lane, trips) {
-  const { x, time } = lane.route.climb.crossing
-  const crossings = []
-  for (const trip of trips) {
-    const aisle = trip.route.aisle
-    if (trip.side === lane.side && aisle && aisle.x > x) {
-      crossings.push(trip.start + aisle.time + (aisle.x - x) / walkSpeed)
-    }
-  }
-  crossings.sort((a, b) => a - b)
-  for (const rider of lane.waiting) {
+// A group leaving the train has priority. Work from the front of
+// the arriving line so a rider held at a crossing also leaves room
+// for the person behind them, even when heading to different doors.
+function yieldToExits(lanes, trips, opening) {
+  const queue = lanes.flatMap(({ waiting, route }) =>
+    waiting.map((rider) => ({ rider, ...route.climb.crossing })),
+  )
+  queue.sort((a, b) => a.rider.start - b.rider.start)
+  const exits = trips
+    .filter((t) => t.route.aisle)
+    .map((t) => ({
+      x: t.route.aisle.x,
+      time: t.start + t.route.aisle.time + t.route.aisle.x / walkSpeed,
+    }))
+    .sort((a, b) => a.time - b.time)
+  const stopped = []
+  for (const { rider, x, time } of queue) {
     const arrival = rider.start + time
-    let clear = arrival
-    for (const crossing of crossings) {
-      if (Math.abs(clear - crossing) < 0.62) clear = crossing + 0.62
+    if (arrival + (rider.delay ?? 0) <= opening) continue
+    let clear = arrival,
+      hold = time - 0.73
+    for (const ahead of stopped) {
+      const release = ahead.start + ahead.delay + 0.44
+      if (hold < ahead.hold - 0.44 || rider.start >= release) continue
+      hold = ahead.hold - 0.44
+      clear = Math.max(clear, release + time)
+    }
+    for (const exit of exits) {
+      if (exit.x <= x) continue
+      const crossing = exit.time - x / walkSpeed
+      if (Math.abs(clear - crossing) < 0.74) clear = crossing + 0.74
     }
     if (clear > arrival) {
-      rider.hold = time - 0.59
+      rider.hold = hold
       rider.delay = clear - arrival
+      stopped.push(rider)
     }
   }
 }
@@ -233,7 +324,7 @@ function demand(served, fans, direction) {
 function platformFlow(now, seed, paths) {
   const side = paths[0].side
   const parity = side < 0 ? 1 : 0
-  const share = count => Math.floor((count + 1 - parity) / 2)
+  const share = (count) => Math.floor((count + 1 - parity) / 2)
   let serial = seed * 13 + parity * 19
   const lanes = [],
     trips = []
@@ -263,7 +354,8 @@ function platformFlow(now, seed, paths) {
       const spot = spaces[index]
       const [x, z] = Array.isArray(spot) ? spot : [spot, 6.75]
       const start = clock === now || i < previous.length ? clock : clock + ((n * 0.618) % 1)
-      const style = outfit(n + 37, i >= Math.round(onDeck * regular))
+      const fan = i >= Math.round(onDeck * regular)
+      const style = outfit(n + (fan ? 37 : 40), fan)
       return {
         side,
         style,
@@ -283,7 +375,7 @@ function platformFlow(now, seed, paths) {
     while (lanes.length < count) {
       const rank = lanes.length
       const { route, side, order } = paths[rank]
-      const stagger = [21, 12, 5, 30, 16, 25, 8, 3, 19, 10, 27.92, 14][order] + (side < 0 ? 1.45 : 0)
+      const stagger = [38, 27, 13, 44, 23, 32, 17, 10, 35, 20, 41, 30][order] + (side < 0 ? 1.45 : 0)
       const waiting = [
         { start: clock - route.climb.time - 5, ticket: serial++ },
         { start: clock - stagger, ticket: serial++ },
@@ -297,7 +389,7 @@ function platformFlow(now, seed, paths) {
         const { route, side, order } = paths[rank]
         if (order % 2 !== 0) continue
         const top = route.leave.segments.find((p) => p.slope < 0).time
-        const age = [4.2, 18.75, 11, 1.6, 8, 15.3][order / 2] + (side < 0 ? 1.28 : 0)
+        const age = [4.2, 27.75, 13, 1.6, 9, 31.3][order / 2] + (side < 0 ? 1.28 : 0)
         trips.push({
           route: route.leave,
           side,
@@ -311,23 +403,44 @@ function platformFlow(now, seed, paths) {
     // If multiple services share a platform, serve one door exchange at a time.
     if (opening - lastOpening < 2 * dwell - 0.01) return
     lastOpening = opening
-    exchange = { off: load.off, on: 0 }
+    exchange = { off: 0, on: 0 }
     // Riders getting off have first use of all doors, including those
     // without a boarding queue in the opposite direction.
+    // If two trains arrive close together, the earlier crowd may still
+    // be passing a door. Only show exits that can merge into that stream
+    // and reach the stair in the same order, one shoulder width apart.
+    const earlier = trips.filter((t) => t.route.aisle)
+    const aisleEnd = (route) => route.aisle.time + route.aisle.duration
     for (let i = 0; i < load.off; i++) {
       const { route, side, delay, slot } = paths[i]
+      const start = opening + delay + [0, 0.18, 0.72][slot]
+      if (
+        earlier.some((t) => {
+          const gap = start - t.start + aisleEnd(route.leave) - aisleEnd(t.route)
+          const stairs = start - t.start + route.leave.flights[0].time - t.route.flights[0].time
+          return Math.abs(gap) < 0.5 || Math.sign(gap) * stairs < 0.88
+        })
+      )
+        continue
+      exchange.off++
       trips.push({
         route: route.leave,
         side,
-        start: opening + delay + [0, 0.18, 0.72][slot],
+        start,
         outfit: outfit(serial++, i >= Math.round(load.off * load.offRegular)),
         opening,
       })
     }
+    const arrivals = lanes.flatMap((lane) => lane.waiting.map((r) => r.start))
     for (const lane of lanes) {
       const { route, side, delay, waiting, order } = lane
       const boardAt = opening + 1.91 + delay
-      if (waiting[0].start + route.climb.time + (waiting[0].delay ?? 0) > boardAt) continue
+      const clear = boardAt + 0.64 + 0.51 * Math.floor((lanes.length - 1) / 4)
+      if (waiting[0].start + route.climb.time + (waiting[0].delay ?? 0) > boardAt) {
+        // A late arrival must also wait behind the other boarding lanes.
+        waiting[0].advance = clear
+        continue
+      }
       const rider = waiting.shift()
       exchange.on++
       // Keep the rider waiting beside the doorway, then visible inside the
@@ -344,11 +457,18 @@ function platformFlow(now, seed, paths) {
       })
       const next = waiting[0]
       // Leave room for the tail of the line as it turns into the doorway.
-      next.advance = boardAt + 0.64 + 0.51 * Math.floor((lanes.length - 1) / 4)
-      const nextStart = Math.max(opening + order * 1.35 + delay, next.start + 5.3)
+      next.advance = clear
+      // Refill the farthest first. This keeps the same service interval
+      // while riders take the stairs at a measured pace.
+      const rank = 4 * lane.slot + [2, 1, 3, 0][order % 4]
+      let nextStart = Math.max(opening + rank * 1.35 + delay, next.start + 5.3)
+      for (const t of arrivals.sort((a, b) => a - b)) {
+        if (Math.abs(t - nextStart) < 1) nextStart = t + 1
+      }
+      arrivals.push(nextStart)
       waiting.push({ start: nextStart, ticket: serial++ })
     }
-    for (const lane of lanes) yieldToExits(lane, trips)
+    yieldToExits(lanes, trips, opening)
   }
   function update(clock, opening, served, fans = 0, direction = 0) {
     // Rebuilding a route or reassigning a train can interrupt a stop.
@@ -386,15 +506,31 @@ function platformFlow(now, seed, paths) {
       }
       emit(pose, style, role)
     }
-    function approach(rider, lane, advance) {
+    function approach(rider, lane, advance, boardIn = Infinity) {
       if (clock < rider.start) return
       const route = lane.route.climb
-      const end = route.time - queueStep + Math.min(queueStep, Math.max(0, clock - advance))
-      let age = clock - rider.start
-      if (age >= rider.hold) age -= Math.min(age - rider.hold, rider.delay)
-      const pose = sample(route, Math.min(age, end))
-      if (age === rider.hold || (age >= end && (clock < advance || clock >= advance + queueStep)))
-        pose.phase = -1
+      const rear = route.time - queueStep
+      let age = clock - rider.start,
+        from = 0,
+        until = route.time
+      if (rider.delay) {
+        if (age < rider.hold + rider.delay) until = rider.hold
+        else {
+          from = rider.hold
+          age -= rider.delay
+        }
+      }
+      // A person who reached the rear spot before the line moved
+      // takes one short step. Later arrivals can walk through it.
+      if (rider.start + (rider.delay ?? 0) + rear < advance) {
+        if (clock < advance) until = Math.min(until, rear)
+        else {
+          age = rear + clock - advance
+          from = rear
+        }
+      }
+      const pose = sample(route, age, from, until)
+      if (boardIn < 0.28) pose.yaw = turn(pose.yaw, lane.route.board.segments[0].yaw, (0.28 - boardIn) / 0.5)
       place(lane.side, outfit(rider.ticket, lane.fan), pose, pose.phase < 0 ? 'waiting' : 'approach')
     }
     for (const { side, style, x, z, yaw, start, end } of standing) {
@@ -410,13 +546,15 @@ function platformFlow(now, seed, paths) {
     for (const trip of trips) {
       const age = clock - trip.start
       if (trip.rider && age < 0) {
-        approach(trip.rider, trip.lane, -Infinity)
+        approach(trip.rider, trip.lane, -Infinity, -age)
         continue
       }
       // An arriving train hides these figures until its sliding doors part.
       if (age < -doorMotion - 0.7) continue
       const pose = sample(trip.route, age)
-      if (age < 0) pose.phase = -1
+      // Start with a glance toward the opening. A rider waiting in
+      // the car faces the platform; a boarder starts facing the track.
+      if (age < 0.22) pose.yaw = turn(trip.rider ? Math.PI : 0, pose.yaw, (0.28 + age) / 0.5)
       place(trip.side, trip.outfit, pose, trip.rider ? 'board' : 'leave')
     }
   }
@@ -432,7 +570,8 @@ function platformFlow(now, seed, paths) {
 // Each platform has its own opening time, queue and interruption state.
 // Keep coordinates relative to the corresponding rail until rendering.
 export function stationFlow(now, seed = 0) {
-  const a = platformFlow(now, seed, positive), b = platformFlow(now, seed, negative)
+  const a = platformFlow(now, seed, positive),
+    b = platformFlow(now, seed, negative)
   return {
     update(clock, opening, served, fans, direction, opposite = opening) {
       a.update(clock, opening, served, fans, direction)
@@ -449,21 +588,41 @@ export function stationFlow(now, seed = 0) {
   }
 }
 
-// Cache the walking cycle by clothing, gait and footfall. Reuse one mesh
-// per visible rider, sharing pose geometry across platforms and renderers.
-const frames = new Map()
-function poseMesh(outfit, phase, slope) {
-  const count = 14
-  const frame = phase < 0 ? -1 : Math.round(phase * count) % count
-  const key = (outfit * 3 + slope + 1) * (count + 1) + frame + 1
-  let mesh = frames.get(key)
-  if (!mesh) {
-    const actor = miniature('Walker pose ' + key, (parts) => buildWalker(parts, outfit, frame / count, slope))
-    mesh = actor.children[0]
-    mesh.castShadow = false
-    frames.set(key, mesh)
+// On raised concourses the first 27 risers are replaced by thirteen level
+// steps. Keep the arriving foot and the timetable of every visible riser.
+function concourse(pose, base) {
+  if (pose.stairSlope) {
+    const removed = (base / riserHeight) * treadDepth
+    if (pose.stairSlope > 0) pose.entered -= removed
+    else pose.remaining -= removed
+    if (pose.slope && pose.y < base) {
+      const gap = pose.stairSlope > 0 ? pose.entered : pose.remaining
+      pose.phase = pose.cycle = cycle(1 + (pose.stairSlope * gap * 13) / removed)
+      pose.y = base + ground * smooth(-gap / walkingStep)
+      pose.slope = 0
+    }
   }
-  return mesh
+  if (pose.y < base) pose.y = base + ground
+}
+
+// The rig and the miniature share the same root. Horizontal distances are
+// in platform coordinates; vertical limits are relative to the scaled rig.
+function walkingMotion(motion, pose, base, modelScale, y) {
+  // An actor may be reused for a different platform or a moving passenger.
+  motion.cheer = 0
+  motion.stride = pose.stride ?? 0
+  motion.phase = pose.cycle ?? 0
+  motion.slope = pose.slope
+  motion.y = pose.y
+  motion.scale = modelScale
+  const gap = Math.min(pose.entered ?? Infinity, pose.remaining ?? Infinity)
+  motion.stairBlend = pose.stairSlope ? smooth(1 + gap / walkingStep) : 0
+  motion.stairSlope = motion.stairBlend ? pose.stairSlope : 0
+  motion.entered = motion.stairBlend ? pose.entered : Infinity
+  motion.remaining = motion.stairBlend ? pose.remaining : Infinity
+  const top = modelScale === railScale ? railLevel(deck) : deck
+  motion.floor = motion.stairSlope ? ((pose.upper ? deck / 2 : base + ground) - y) / modelScale : -Infinity
+  motion.ceiling = motion.stairSlope ? ((pose.upper ? top : deck / 2) - y) / modelScale : Infinity
 }
 
 export function updatePassengers(world) {
@@ -475,7 +634,8 @@ export function updatePassengers(world) {
   platformFans.length = 0
   for (const [id, station] of stations) {
     const flow = station.userData.flow
-    let opening = null, opposite = null
+    let opening = null,
+      opposite = null
     for (const train of trains) {
       if (train.stop !== id) continue
       // Give a train already at this platform priority over a second arrival.
@@ -497,13 +657,8 @@ export function updatePassengers(world) {
     flow.draw(
       clock,
       (pose, outfit, role) => {
-        // At stations spanning a street the last run of treads is a flat
-        // concourse. Leave door timing and every remaining footfall intact.
-        const base = station.userData.concourse
-        if (base && pose.y < base + ground) {
-          pose.y = base + ground
-          pose.slope = 0
-        }
+        const base = station.userData.concourse ?? 0
+        if (base && !pose.upper) concourse(pose, base)
         const x = pose.x
         const z = pose.z + Math.sign(pose.z) * trackOffset
         const y = modelScale === railScale ? railLevel(pose.y) : pose.y
@@ -518,25 +673,38 @@ export function updatePassengers(world) {
           screen.y > world.h + margin
         )
           return
-        const frame = poseMesh(outfit, pose.phase, pose.slope)
         let walker = pool[walkers.length]
         if (!walker) {
-          walker = frame.parent.clone()
-          walker.name = 'Walking passenger'
+          // Simulation transforms are shared with the canvas view. The
+          // WebGL renderer pools the actual character rigs separately.
+          walker = new Object3D()
           pool.push(walker)
-          world.scene?.add(walker)
         }
         walker.visible = true
+        // The close-up layer can reuse the exact gait and wardrobe without
+        // taking over the queue, stair or door animation.
+        walker.userData.outfit = outfit
+        walker.userData.phase = pose.phase
+        walker.userData.slope = pose.slope
+        walker.userData.role = role
+        walker.userData.cheerSeed = null
+        walkingMotion((walker.userData.motion ??= {}), pose, base, modelScale, y)
         walker.scale.setScalar(modelScale)
         walker.position.set(px, y, pz)
         walker.rotation.y = yaw + pose.yaw
-        walker.children[0].geometry = frame.geometry
         walkers.push(walker)
         // Only passengers already standing on the deck can join the chant.
         // A queue can briefly stop on its way up the stairs or across the aisle.
-        if (id === 'stadium' && !world.reduce && pose.y === deck && !pose.slope &&
-          (role === 'platform' || role === 'waiting') && fanOutfits.includes(outfit)) {
-          platformFans.push({ walker, outfit, x, z, idle: frame.geometry })
+        if (
+          id === 'stadium' &&
+          !world.reduce &&
+          pose.y === deck &&
+          !pose.slope &&
+          (role === 'platform' || role === 'waiting') &&
+          fanOutfits.includes(outfit)
+        ) {
+          walker.userData.cheerSeed = Math.abs(Math.round(31 * x + 13 * z))
+          platformFans.push({ walker, outfit, x, z })
         }
       },
       world.reduce,

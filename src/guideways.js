@@ -77,12 +77,28 @@ export function runningPaths(hop, first, last) {
   return [lane(1, first), lane(-1, last)]
 }
 
+export function bogiePair(sections, middle) {
+  // The bogies are a fixed distance apart on the rigid coach. On a
+  // tight bend the distance along the beam must exceed that chord.
+  const wheelbase = 2 * 9.4 * railScale
+  let reach = wheelbase / 2
+  let a = sample(sections, middle - reach)
+  let b = sample(sections, middle + reach)
+  for (let i = 0; i < 6; i++) {
+    const gap = wheelbase - Math.hypot(b.x - a.x, b.z - a.z)
+    if (gap <= 0.002) break
+    reach += gap / 2
+    a = sample(sections, middle - reach)
+    b = sample(sections, middle + reach)
+  }
+  return [a, b]
+}
+
 export function trainCars(lane, fraction) {
   const d = fraction * lane.metres
   return [-1, 1].map(dir => {
     const middle = d + dir * 15 * railScale
-    const a = sample(lane.sections, middle - 9.4 * railScale)
-    const b = sample(lane.sections, middle + 9.4 * railScale)
+    const [a, b] = bogiePair(lane.sections, middle)
     return { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2,
       yaw: -Math.atan2(b.z - a.z, b.x - a.x) + (dir < 0 ? Math.PI : 0) }
   })

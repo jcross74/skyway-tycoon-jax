@@ -1,3 +1,5 @@
+import { parkedCar } from './parked-cars.js'
+
 // Jacksonville's east and southeast approaches. Projected metres follow the
 // source footprints in geo.json. Addresses and campus maps are in STATION-GUIDE.md.
 // Local +z is the public face of each building. Route numbers denote the
@@ -12,19 +14,17 @@ function stop(name, x, z, angle, label, color) {
 }
 
 // An island with paired rows of parking stalls and intermittent cars.
-function parking({ box, disk, lamp }, x, z, n, seed) {
+function parking(kit, x, z, n, seed, tents = false) {
+  const { box, disk, lamp } = kit
   box(x, z, 3.4 * n + 6, 16, 0, .22, 0x738991)
   for (let i = 0; i <= n; i++) {
     const u = x + 3.4 * (i - n / 2)
     box(u, z, .16, 12, .23, .27, cream)
-    if (i === n) continue
+    if (i === n || (tents && u + 1.7 < -3.5)) continue
     for (const s of [-1, 1]) {
       const variant = (i * 7 + 11 * seed + s * 2) % 9
       if (variant > 4) continue
-      const car = [navy, white, red, zinc, teal][variant]
-      box(u + 1.7, z + 3.1 * s, 2.1, 4.7, .28, 1.22, car)
-      box(u + 1.7, z + 3.1 * s, 2, 3.4, 1.22, 1.88, navy)
-      box(u + 1.7, z + 3.1 * s, 2, 2.5, 1.88, 2, car)
+      parkedCar(kit, u + 1.7, z + 3.1 * s, .22, s * pi / 2, [navy, white, red, zinc, teal][variant])
     }
   }
   box(x, z, n * 3.4, .14, .24, .27, cream)
@@ -38,7 +38,7 @@ function parking({ box, disk, lamp }, x, z, n, seed) {
 
 function lotA(k) {
   parking(k, 0, -11, 18, 1)
-  parking(k, 0, 11, 18, 2)
+  parking(k, 0, 11, 18, 2, true)
   // Teal tailgate tents and a lettered gate.
   for (const x of [-24, -16, -8]) {
     for (const d of k.both) for (const e of k.both) k.box(x + d * 3, 11 + e * 3, .16, .16, .3, 3.7, cream)

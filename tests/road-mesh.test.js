@@ -56,15 +56,33 @@ test('the full road survey shares static buffers across passes and stays within 
   assert.equal(boulevard, [...bay.lines].reduce((n,p) => n+p.length-1,0))
 })
 
-test('ground streets stop at the banks of the Fuller Warren crossing and retain the ramps', () => {
+test('Fuller Warren ground streets end at the west abutment and the opposite riverbank', () => {
   const west = ['motorway',1,[[-1683,865],[-1447,977],[-1376,1006],[-1240,1049]]]
   const east = ['motorway',1,[[-868,1154],[-529,1230],[19,1233]]]
   const span = ['motorway',1,[[ -1240,1049],[-868,1154]]]
   const result = groundRoads([west,east,span],(x,z) => isWater({x,z}))
   assert.equal(result.length,2)
-  assert.equal(result[0][2].at(-1)[0],-1430)
+  assert.equal(result[0][2].at(-1)[0],-1640)
   assert.equal(result[1][2][0][0],-445)
   assert.equal(west[2].at(-1)[0],-1240)
+})
+
+test('only the northern ramp remains on the ground beside Riverside Arts Market', () => {
+  const roads = groundRoads(geo.roads, (x,z) => isWater({x,z}))
+  // A north-south section through the market used to cross four painted
+  // highways, including the three elevated lines over the stalls.
+  const crossings = []
+  for (const [kind,,points] of roads) {
+    if (kind !== 'motorway') continue
+    for (let i=1; i<points.length; i++) {
+      const [x,z] = points[i-1], [u,v] = points[i]
+      if ((x < -1480) === (u < -1480)) continue
+      const at = z+(v-z)*(-1480-x)/(u-x)
+      if (at >= 910 && at <= 1010) crossings.push(at)
+    }
+  }
+  assert.equal(crossings.length, 1)
+  assert.ok(crossings[0] < 930, 'the ramp must stay north of the market')
 })
 
 test('pan and zoom reuse street geometry, including in low graphics and river views', () => {

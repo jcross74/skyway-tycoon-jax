@@ -10,6 +10,7 @@ import { buildCrossovers, railScale, railLevel, trackOffset, runningPaths, train
 import { makeCity } from './city.js'
 import { makeTrain, makeStation, openDoors } from './models.js'
 import { onboard } from './ride.js'
+import { passengerLens } from './hd-view.js'
 import { boardView } from './scoreboard.js'
 import {
   commuteWeight,
@@ -48,7 +49,7 @@ export function linesFor(s) {
 
 // Distances along a hop are independent of the number of survey points.
 // A car's two bogies follow the track separately as they enter a bend.
-export function makeService(s, ids) {
+export function makeService(s, ids, alignPath) {
   let time = 0
   const hops = []
   const stops = new Map()
@@ -56,8 +57,10 @@ export function makeService(s, ids) {
     const start = ids[k - 1],
       end = ids[k]
     const edge = connections(s, start).find((e) => e.a === end || e.b === end)
-    const path = trackPath(s, edge)
-    if (edge.a !== start) path.reverse()
+    const survey = trackPath(s, edge)
+    if (edge.a !== start) survey.reverse()
+    // Measure the final alignment before computing timing, lanes and bogie positions.
+    const path = alignPath ? alignPath(survey, start, end) : survey
     let length = 0
     const spans = []
     for (let j = 1; j < path.length; j++) {
@@ -133,6 +136,7 @@ export class World {
     r.shadowMap.type = T.PCFShadowMap
     r.shadowMap.autoUpdate = false
     this.scene = new T.Scene()
+    this.stadium2028 = true
     this.camera = new T.OrthographicCamera(-1, 1, 1, -1, 10, 26000)
     this.sky = new T.HemisphereLight(0xe5fbff, 0x80d1f1, 1.9)
     this.scene.add(this.sky)
@@ -295,6 +299,7 @@ export class World {
     this.peak = serviceClock(s).peak
     this.gameTraffic = gameTraffic(s)
     this.minutes = null
+    if (this.planner?.railNetwork) s = this.planner.railNetwork(s)
     this.trackState = s
     this.clearTracks?.(s)
     this.cutaway = null
@@ -380,6 +385,7 @@ export class World {
     }
     this.clock += dt * speed
     if (!this.fallback) animateFountain(this)
+    this.detail?.prepare()
     this.moveBoats?.(this.reduce ? 0 : this.clock)
     this.moveTraffic?.(this.reduce ? 0 : dt * speed)
     for (const train of this.trains) {
@@ -428,6 +434,7 @@ export class World {
         this.apply()
       }
     }
+    this.streetLens = passengerLens(this)
     if (speed || this.dirty || !this.walkers) updatePassengers(this)
   }
   riverCamera() {
@@ -495,7 +502,10 @@ export class World {
     return lens
   }
   draw() {
-    const camera = this.fanShot ? this.supporterCamera() : this.follow === 'river' ? this.riverCamera() : this.camera
+    // Open the camera sightline during the chant without replacing either
+    // video board. The train and the crowd keep their place on the clock.
+    this.scene.userData.stadiumDesign?.(this.stadium2028, !!this.fanShot?.board || this.boardCutaway)
+    const camera = this.fanShot ? this.supporterCamera() : this.follow === 'river' ? this.riverCamera() : this.streetLens || this.camera
     if (this.dirty && this.trackState && !this.goal) {
       const { rotation, pitch, co, si, st, ct } = this.fanShot || this
       const train = this.follow === 'train' ? onboard(this) : null
@@ -504,7 +514,7 @@ export class World {
       // temporary cutaway. Leaving the close-up restores the opposite block.
       const entrance = this.follow === 'landmark' && this.sight?.entrance
       const vehicle = entrance || (this.follow === 'traffic' ? this.cars[this.tracking] : train?.model.position)
-      const subject = station || vehicle
+      const subject = this.streetLens ? null : station || vehicle
       const last = this.cutaway
       if (
         last?.subject !== subject ||
@@ -523,18 +533,19 @@ export class World {
         this.cutaway = { subject, rotation, pitch, x: vehicle?.x, z: vehicle?.z }
       }
     }
-    this.renderer.localClippingEnabled = this.follow === 'traffic' && !this.goal
+    this.renderer.localClippingEnabled = this.follow === 'traffic' && !this.goal && !this.streetLens
     if (this.renderer.localClippingEnabled) {
       const car = this.cars[this.tracking]
       this.sightline.normal.set(-this.si, 0, -this.co)
       this.sightline.constant = this.si * car.x + this.co * car.z - 4
     }
     if (this.dirty) this.streets(this)
-    if (this.trackState) {
-      this.atmosphere ??= riverLight(this, this.surface)
-      this.atmosphere(camera)
-    }
-    this.renderer.render(this.scene, camera)
+    // Initialise the map water before the close-up layer swaps in its own
+    // material. A direct link to a ride can be the game's very first draw.
+    if (this.trackState) this.atmosphere ??= riverLight(this, this.surface)
+    this.detail?.update(camera)
+    if (this.trackState) this.atmosphere(camera)
+    if (!this.detail?.render(camera)) this.renderer.render(this.scene, camera)
     this.dirty = false
   }
 }

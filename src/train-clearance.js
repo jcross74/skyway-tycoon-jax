@@ -1,8 +1,8 @@
-import { laneCenter, railScale, runningPaths } from './guideways.js'
+import { bogiePair, laneCenter, railScale, runningPaths } from './guideways.js'
 
 // Use the same bogie spacing and coach offsets as trainCars. The body
 // envelope includes both the raked windshield and the moving door leaves.
-const bogie = 9.4 * railScale, offset = 15 * railScale
+const offset = 15 * railScale
 const half = 15.5 * railScale, width = 3.875 * railScale, corner = Math.hypot(half, width)
 export const trainReach = offset + half
 export const berthWidth = laneCenter + width
@@ -34,32 +34,13 @@ export function trainConflict(path, blocked) {
 }
 
 function sweepLane(spans, length, blocked) {
-  for (const s of spans) {
-    s.end = s.start + s.d
-    s.ux = (s.b.x - s.a.x) / s.d
-    s.uz = (s.b.z - s.a.z) / s.d
-  }
-  // Two cursors advance with the bogies. Only a near miss can backtrack.
-  let rear = 0, front = 0
-  function sample(d, i) {
-    while (i < spans.length - 1 && d > spans[i].end) i++
-    while (i > 0 && d < spans[i].start) i--
-    return i
-  }
-
   function sweep(d, delta) {
-    rear = sample(d - bogie, rear)
-    front = sample(d + bogie, front)
-    const a = spans[rear], b = spans[front]
-    const ax = a.a.x + a.ux * (d - bogie - a.start)
-    const az = a.a.z + a.uz * (d - bogie - a.start)
-    const bx = b.a.x + b.ux * (d + bogie - b.start)
-    const bz = b.a.z + b.uz * (d + bogie - b.start)
+    const [{ x: ax, z: az }, { x: bx, z: bz }] = bogiePair(spans, d)
     const x = (ax + bx) / 2, z = (az + bz) / 2
     const chord = Math.hypot(bx - ax, bz - az)
     let hit
-    // Over +/- delta metres each bogie moves at most delta. The midpoint
-    // does too. The chord can shrink by 2*delta and turn at most 2/chord
+    // Over +/- delta metres the two bogies move at most 2*delta in
+    // total. Their midpoint moves at most delta. Bound the turn by 2/chord
     // radians per metre. Bound the motion of the farthest corner.
     if (chord > 2 * delta) {
       const pad = delta + 2 * corner * delta / (chord - 2 * delta)

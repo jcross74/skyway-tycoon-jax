@@ -15,9 +15,39 @@ npm run dev
 
 Open [the local game](http://127.0.0.1:5173/). Choose **New game** or **Continue**. Each browser keeps one city per origin. The pause menu includes **New game**. Starting over asks before replacing the save. You can also [open directly on the train](http://127.0.0.1:5173/#ride). The map and fonts are bundled locally.
 
+### Ride the Acosta Bridge
+
+Choose **Ride the Acosta Bridge** on the title screen or in **Stations**, or [board at San Marco](http://127.0.0.1:5173/#acosta). The ride takes about 95 seconds. At the one-minute mark, switch to **Front window** to watch the rails curve toward Central, or leave **Cinematic** on for an outside view. Press **1–4** to change cameras, **Space** to pause, **←** or **→** to move five seconds, **M** for sound and **Esc** to return. With reduced motion enabled, press **Play** to depart.
+
+Choose **Landmarks**, press **4** or [open the architecture tour](http://127.0.0.1:5173/#landmarks). The camera leaves the train for 16 views of Jacksonville. Jump to **0:24** for the storefronts on East Bay Street or **0:48** for the riverfront lobby at Jacoby Symphony Hall. Switch back to the train at any point in the ride. See the [building references](ACOSTA-LANDMARKS.md) for photos and location notes.
+
+This WebGL 2 preview loads its own scenery on demand and leaves your city paused. It uses the game's mapped station locations with a smoothed route between them. The bridge grades and building details are approximations. The editable [train](models/Showcase-102.blend) and [vehicles](models/Acosta-Traffic.blend) have corresponding Blender scripts under `scripts/`. The sky comes from [Kloppenheim 06 (Pure Sky)](https://polyhaven.com/a/kloppenheim_06_puresky) by Greg Zaal and Jarod Guest, CC0.
+
+On the river, look for brick bands on the Northbank promenade and curved paving on the Southbank. These details draw on the city's [Riverwalk design guide](https://dia.jacksonville.gov/getattachment/0a49eb21-6c08-42f2-973b-c1666ad90201/DIA-Riverwalk-Continuity_Spreads.pdf?lang=en-US#page=6). The landscaping, access paths and parking layout are illustrative. The ride draws simpler trees in the distance. Desktop browsers load a sharper sky panorama, while tablets and Low graphics use the existing HDR sky for both lighting and the view.
+
+### Ride through Brooklyn, Riverside and Avondale
+
+Open **Stations → Ride through Riverside to Avondale** or [start at LaVilla](http://127.0.0.1:5173/#riverside). Press **Play** for a 6 minute, 33 second Saturday trip to the Shoppes of Avondale. The game builds a separate demonstration line through seven stops. You can ride before building anything in your own city.
+
+For a closer look, choose **Jump to…** while paused. Try **Winston Family YMCA**, **Market shoppers** or **Garden walk**, then press **Play** to see the visitors pass by. Switch on **Night view** to see the lighting. Press **1** to follow the train, **2** for the front window, **3** for an overhead view or **4** for the cinematic tour. **Esc** takes you back. The ride requires WebGL 2. Low graphics mode keeps station jumps, the train and the overhead camera. See the [west route references](STATION-GUIDE.md#brooklyn-riverside-and-avondale) for the signs and storefronts.
+
+### Ride Bay Street to EverBank
+
+Choose **Stations → Ride Bay Street to EverBank** or [board at Central](http://127.0.0.1:5173/#bay-street). Press **Play** to depart. The trip takes 2 minutes and 21 seconds. Your city stays paused, so you can ride the proposed line before spending anything. Choose **Ride** to follow the train continuously or **Cinematic** to see the storefronts and riverfront. Drag the timeline or press **←** and **→** to move five seconds. **1–5** select Ride, Platform, Scoreboards, Cinematic and Flyover. Press **Esc** to return.
+
+The ride runs in the playable city. In WebGL with Low graphics mode off, zoom in to see the same building details when you play. Look for [Cowford Chophouse](https://www.dcoop.com/commercial/cowford-chophouse) at 0:31, the [USS Orleck](https://www.jaxnavalmuseum.org/) at 0:59 and [One Tower Court](https://www.jaguars.com/photos/k000608-jaguars-one-tower-court-grand-opening-ceremony) at 1:50. Look over the trusses of [Daily’s Place](https://populous.com/projects/jacksonville-jaguars-amphitheater-and-flex-field) to see the south scoreboard. The route is fictional. The street fronts and entrances are approximations, with the firehouse set back about eight metres to fit the proposed Shipyards platform.
+
 [Replay the EverBank arrival](http://127.0.0.1:5173/#everbank-replay) or choose **Stations → Stadium District → Replay the game-day arrival**. You can try the 18-second ride before you build the line. Your city stays paused while a demonstration train approaches the stadium. Press **Play** to start, then switch between **Ride**, **Platform** and **Scoreboards** during the chant. You can also use **Space** to pause or resume, **1–3** to change views and **Esc** to leave. The replay respects your sound and motion settings.
 
 Watch No. 102 [pass the downtown train](previews/review/east-bay-passing.jpg) above East Bay Street. The line turns north beside Daily’s Place and pulls into the [southwest plaza](previews/review/east-bay-platform.jpg). New construction uses this approach. Continuing an older city keeps its built track and station locations.
+
+### Stadium of the Future
+
+[Open the 2028 flyover](http://127.0.0.1:5173/#stadium-2028) or choose **Stations → Stadium District → Preview the 2028 stadium**. Press **Play** for the last half minute of the trip. Pause to compare the [open-air bowl](https://commons.wikimedia.org/wiki/File:EverBank_Stadium_aerial_view.jpg) and **2028 design** from the same angle. **Night view** shows the illuminated canopy and signs. Both preview switches reset on exit. In **Stadium District**, the **2028 stadium design** switch saves the look you want for your city. WebGL uses the new design by default, independent of the game calendar. Low graphics mode keeps the overhead view. The compatibility map uses its existing artwork.
+
+The [HOK renderings](https://www.hok.com/news/2026-03/construction-advances-on-hok-designed-jacksonville-jaguars-stadium-of-the-future/) and [Jaguars project information](https://www.jaguars.com/stadiumofthefuture/faqs) informed the mirrored sides, translucent field cover, elevated concourse and four corner decks. The southwest edge curves around the proposed platform. A cutaway keeps the boards visible during the crowd response.
+
+### Mayor’s briefings
 
 [Meet Mayor Brooks](http://127.0.0.1:5173/#mayor) for a briefing on your next goal. She visits at the start of each new game and on Continue for older saves. Reopen **Mayor’s briefing** from the pause menu or City milestones at any time. Her suggestions use your current network. Reviewing a route leaves your funds untouched.
 
@@ -213,6 +243,7 @@ node tests/interface.mjs
 node tests/poster-ui.mjs
 node tests/first-day.mjs
 node tests/first-route.mjs
+GAME_URL=http://127.0.0.1:4173/ node tests/acosta.mjs
 GAME_URL=http://127.0.0.1:4173/ node tests/play.mjs
 GAME_URL='http://127.0.0.1:4173/?compat' node tests/play.mjs
 GAME_URL=http://127.0.0.1:4173/ node tests/track-drag.mjs

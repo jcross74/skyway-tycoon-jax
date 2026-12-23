@@ -1,3 +1,5 @@
+import { parkedCar } from './parked-cars.js'
+
 // Layout follows the terminal and gate footprints in the OpenStreetMap
 // extract. The 2027 scenario includes the six planned gates of Concourse B.
 // https://www.flyjacksonville.com/PDFs/JAXMP/JAX-master-plan-2012/MP-JAX-all.pdf#page=56
@@ -394,9 +396,7 @@ export function addAirports(kit) {
     for (let i = -8; i <= 8; i += 2) {
       const x = i % 4 ? -48.5 : -57.5,
         z = -9.1 + i * 3.9
-      box(x, z, 5, 2.4, 0.28, 0.98, i % 3 ? steel : navy, 0.34)
-      box(x, z, 2.9, 2.11, 1.26, 0.75, blue, 0.24)
-      box(x, z, 2.36, 1.91, 2.01, 0.12, i % 3 ? steel : navy, 0.21)
+      parkedCar(kit, x, z, .27, i % 4 ? 0 : Math.PI, i % 3 ? steel : navy)
     }
     for (const x of [-46, -33, -20, -7]) palm(x, -65, 0.15, 7.4)
     terrace(-21, -53.1, 39, 3.8, 1.4, 0, 0.38, 0.35, lawn)

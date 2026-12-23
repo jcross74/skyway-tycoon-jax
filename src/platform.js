@@ -5,16 +5,16 @@ import { trackOffset } from './guideways.js'
 export const apronEdge = trackOffset + 16
 export const pierLine = trackOffset + 10
 export const liftLine = trackOffset + 13.14
-export const stairsLine = trackOffset + 19.14
+export const stairsLine = trackOffset + 20
 export const platformHeight = 24.45
 const floor = platformHeight
-const stepsPerFlight = 28
-const flightLength = 16
+export const stepsPerFlight = 42
+export const flightLength = 28
 export const treadDepth = flightLength / stepsPerFlight
 export const riserHeight = floor / (2 * stepsPerFlight)
-// On street-spanning stations the lower landing replaces the last 18
+// On street-spanning stations the lower landing replaces the last 27
 // risers. Keep the remaining treads at the original height and spacing.
-const removedSteps = 18
+const removedSteps = 27
 export const concourseHeight = removedSteps * riserHeight
 const navy = 0x103849
 const steel = 0x225c66
@@ -98,11 +98,16 @@ export function buildPlatform({ box, beam, quad, walls, cap }, upgraded = false,
     box(x, 18, 0, 4.7, 1.8, 26.6 + 2 * trackOffset, 0xb99173)
     for (const s of sides) {
       const z = s * pierLine
-      column(x, z, base, base + 1.1, 2.4, steel, 2.1)
-      column(x, z, base + 1.1, base + 1.45, 2.1, brass, 1.86)
-      column(x, z, base + 1.45, 14.45, 1.86, stone, 1.68)
-      column(x, z, 14.45, 15.05, 1.68, sea, 1.94)
-      column(x, z, 15.05, 17.3, 1.94, stone, 2.72)
+      // Leave room for the street entrance at x=-35. The narrower foot
+      // stays inside the original 2.5-radius area tested by the road survey.
+      const entry = x * s === -37
+      const shaft = entry ? x - s * 0.72 : x
+      const radius = entry ? 0.72 : 1
+      column(shaft, z, base, base + 1.1, 2.4 * radius, steel, 2.1 * radius)
+      column(shaft, z, base + 1.1, base + 1.45, 2.1 * radius, brass, 1.86 * radius)
+      column(shaft, z, base + 1.45, 14.45, 1.86 * radius, stone, 1.68 * radius)
+      column(shaft, z, 14.45, 15.05, 1.68 * radius, sea, 1.94 * radius)
+      column(shaft, z, 15.05, 17.3, 1.94 * radius, stone, 2.72 * radius)
       box(x, 19.89, z, 4.8, 2, 8.5, 0xceab8c)
       box(x, 21.57, z, 5.3, 1.36, 11.1, steel)
     }
@@ -183,41 +188,47 @@ export function buildPlatform({ box, beam, quad, walls, cap }, upgraded = false,
   }
 
   function stairs(s) {
-    const z = stairsLine * s
     const middle = floor / 2
-    box(-34.05 * s, floor - 0.7, z, 6.1, 1.4, 6.38, stone)
-    box(-13 * s, middle - 0.7, z, 4, 1.4, 6.38, stone)
-    column(-13 * s, z, base, middle - 1.4, 1.35, stone)
-    guard(-37.02 * s, s * (trackOffset + 15.95), -37.02 * s, s * (trackOffset + 22.07), floor)
-    guard(-36.87 * s, s * (trackOffset + 22.14), -31 * s, s * (trackOffset + 22.14), floor)
-    for (const edge of [16.13, 22.14]) guard(-15 * s, s * (trackOffset + edge), -11 * s, s * (trackOffset + edge), middle)
-    for (const [start, high] of [
-      [-31, floor],
-      [-11, middle],
+    const turn = -31 + flightLength
+    const side = (offset) => s * (stairsLine + offset)
+    // A short bridge joins the upper flight to the opening in the deck.
+    box(-34.05 * s, floor - 0.7, side(-2.025), 6.1, 1.4, 4.05, stone)
+    guard(-37.1 * s, side(-4.32), -37.1 * s, side(0), floor)
+    guard(-37.1 * s, side(0), -31 * s, side(0), floor)
+
+    // Both flights meet the same edge of the landing. Keep the return
+    // clear all the way across, with the transverse support below the slab.
+    const pier = (turn + 2) * s
+    box(pier, middle - 0.55, side(0), 4, 1.1, 7.82, stone)
+    box(pier, middle - 1.28, side(0), 2.86, 0.4, 7.2, steel)
+    column(pier, side(0), base, middle - 1.45, 1.35, stone)
+    for (const edge of [-3.8, 3.8]) guard(turn * s, side(edge), (turn + 4) * s, side(edge), middle)
+    guard((turn + 4) * s, side(-3.8), (turn + 4) * s, side(3.8), middle)
+
+    for (const [start, high, direction, center] of [
+      [-31, floor, 1, -1.9],
+      [turn, middle, -1, 1.9],
     ]) {
       const count = stepsPerFlight - (raised && high === middle ? removedSteps : 0)
-      const a = s * start,
-        b = s * (start + count * treadDepth),
+      const z = side(center),
+        a = s * start,
+        step = s * direction * treadDepth,
+        b = a + count * step,
         low = high - count * riserHeight
-      beam(a, high - 0.76, b, low - 0.76, z, 1, 6.02, 0xad896e)
+      beam(a, high - 0.76, b, low - 0.76, z, 1, 3.66, 0xad896e)
       for (let i = 0; i < count; i++) {
-        box(
-          s * (start + (i + 0.5) * treadDepth),
-          high - i * riserHeight - 0.39,
-          z,
-          treadDepth,
-          0.78,
-          5.83,
-          stone,
-        )
+        box(a + (i + 0.5) * step, high - i * riserHeight - 0.39, z, treadDepth, 0.78, 3.6, stone)
       }
-      for (const edge of [(trackOffset + 16.13) * s, (trackOffset + 22.14) * s]) {
-        beam(a, high - 0.03, b, low - 0.03, edge, 1.36, 0.44, cream)
-        beam(a, high - 0.58, b, low - 0.58, edge, 0.4, 0.46, steel)
-        for (let i = 0; i <= 5; i++) {
-          box(a + ((b - a) * i) / 5, high - ((high - low) * i) / 5 + 1.22, edge, 0.16, 1.6, 0.16, navy)
+      // The paired inner rails meet at the turn and split as the levels
+      // diverge. Space their stringers just far enough apart to avoid overlap.
+      const posts = Math.ceil(count / 6)
+      for (const edge of [side(2 * center), side(-direction * 0.11)]) {
+        beam(a, high - 0.03, b, low - 0.03, edge, 1.36, 0.2, cream)
+        beam(a, high - 0.58, b, low - 0.58, edge, 0.4, 0.21, steel)
+        for (let i = 0; i <= posts; i++) {
+          box(a + ((b - a) * i) / posts, high - ((high - low) * i) / posts + 1.22, edge, 0.16, 1.6, 0.16, navy)
         }
-        beam(a, high + 2.03, b, low + 2.03, edge, 0.22, 0.25, brass)
+        beam(a, high + 2.03, b, low + 2.03, edge, 0.22, 0.2, brass)
       }
     }
   }
@@ -285,7 +296,9 @@ export function buildPlatform({ box, beam, quad, walls, cap }, upgraded = false,
       )
       box(x, arch(1) - 0.15, center, 0.65, 0.34, 12.48, cream)
     }
-    for (let x = 44; x >= start; x -= 12) {
+    for (let bay = 44; bay >= start; bay -= 12) {
+      // Move the end post away from the stair entrance on this platform.
+      const x = s < 0 && bay === 32 ? 30 : bay
       const z = s * (trackOffset + 11.45)
       const base = upgraded && s < 0 && x === 44 ? floor + 6.23 : floor
       column(x, z, base, base + 0.44, 0.48, steel)

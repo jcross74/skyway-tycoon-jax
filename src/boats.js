@@ -83,6 +83,15 @@ export function addBoats(w) {
   launch('sail', riverside, 0.06, 4.8)
   launch('ferry', riverside, 0.56, 4.8)
 
+  if (w.renderer) w.loadHDBoats = async () => {
+    try {
+      const { riverFleet } = await import('./hd-boats.js')
+      w.updateHDBoats = await riverFleet(w)
+    } catch (error) {
+      console.warn('Keeping the standard river fleet.', error)
+    }
+  }
+
   const direction = new Vector3()
   w.moveBoats = (seconds) => {
     for (const vessel of boats) {
