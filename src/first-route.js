@@ -118,7 +118,7 @@ function stepFor(s,u) {
   if (u.end?.id !== 'brooklyn') return [3,'#to','In the To list, choose Brooklyn to preview the route for free.']
   if (u.quote?.error || u.quote?.price > s.cash)
     return [4,'#panel [data-action=undo]','Use Undo to revise the route. You can also switch to Elevated to keep costs down.']
-  return [4,'#panel [data-action=confirm]','Check the forecast, then press the gold Build button to pay for the line and open Brooklyn.']
+  return [4,'#panel [data-action=confirm]','Check the price. Press Build to pay and open Brooklyn.']
 }
 
 export function guideFirstRoute(s,u) {

@@ -204,6 +204,7 @@
   width: 20px;
 }
 #hud #panel .body .routeFocus[data-action=confirm] {
+  scroll-margin-block: 10px;
   outline: 2px dashed var(--ink);
   outline-offset: -5px;
 }
@@ -227,6 +228,13 @@
   }
   #firstRoute div { padding: 8px 0 8px 10px; }
   #firstRoute p { font-size: 14px; }
+}
+@media (max-width: 720px) and (min-height: 561px) {
+  /* Leave enough map between the hint and the quote for both pins. */
+  #hud:has(#firstRoute[data-step="4"]:not([hidden])) #panel[data-kind=build] {
+    max-height: min(54dvh, calc(100dvh - 328px));
+  }
+  #firstRoute[data-step="4"] strong { display: none; }
 }
 @media (max-width: 1200px) {
   #firstRoute[data-step="1"] {

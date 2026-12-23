@@ -289,10 +289,12 @@ async function start() {
       if (u.panel === 'build' && u.origin && u.end) {
         const panel = document.getElementById('panel').getBoundingClientRect()
         const below = w.w <= 720 && w.h > 560
+        const guide = document.getElementById('firstRoute')
+        const topEdge = below && !guide.hidden ? guide : document.querySelector('header')
         const area = {
           left: below ? 0 : panel.right,
           right: below ? w.w : w.w - 52,
-          top: document.querySelector('header').getBoundingClientRect().bottom,
+          top: topEdge.getBoundingClientRect().bottom,
           bottom: below ? panel.top : document.getElementById('tools').getBoundingClientRect().top,
         }
         const path = u.quote?.path || [get(s, u.origin), ...u.via, u.end]

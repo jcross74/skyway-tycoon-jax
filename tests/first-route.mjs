@@ -87,6 +87,16 @@ async function firstRoute(touch, skip = false) {
       await cue(/brooklyn/i)
       await page.selectOption('#to', 'brooklyn')
       await cue(/build|confirm|price/i)
+      if (touch) {
+        await page.waitForTimeout(1600)
+        const hint = await guide.boundingBox()
+        const panel = await page.locator('#panel').boundingBox()
+        for (const stop of ['lavilla', 'brooklyn']) {
+          const pin = await page.locator(`#markers [data-stop="${stop}"] i`).boundingBox()
+          assert.ok(pin.y >= hint.y + hint.height && pin.y + pin.height <= panel.y,
+            stop + ' must fit between the guide and the price panel')
+        }
+      }
       const confirm = page.locator('#panel [data-action=confirm]')
       const quote = await confirm.innerText()
       assert.match(quote, /Build for \$3\.45M/)

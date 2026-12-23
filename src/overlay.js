@@ -202,7 +202,7 @@ export class Overlay {
     const boxes = []
     // Reserve the full operating strip, including the milestone ticket and mail.
     for (const el of document.querySelectorAll(
-      'header, #panel, #layerpanel, #tools, #cameraBar, #views, #credit',
+      'header, #panel, #layerpanel, #tools, #cameraBar, #views, #credit, #firstRoute:not([hidden])',
     )) {
       const { x, y, width, height } = el.getBoundingClientRect()
       if (width && height) boxes.push({ x: x - 3, y: y - 3, w: width + 6, h: height + 6 })
