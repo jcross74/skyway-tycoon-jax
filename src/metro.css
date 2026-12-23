@@ -1,0 +1,103 @@
+#corridor {
+  max-width: 100%;
+  width: 100%;
+  font-size: 15px;
+  font-weight: 750;
+}
+.metro .bar {
+  height: 5px;
+  margin-top: 4px;
+}
+.metro h3 {
+  margin-bottom: -4px;
+}
+.metro .funding {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.campusRow {
+  display: flex;
+}
+.campusRow .routeStop {
+  flex: 1;
+}
+.tourCampus {
+  color: #446379;
+  width: 35px;
+  border-bottom: 1px solid #dfe7ec;
+}
+.tourCampus:hover {
+  background: #eaf3fa;
+  color: #0c56a1;
+}
+.tourCampus svg {
+  width: 17px;
+}
+@media (max-width: 720px) {
+  #campusMap span,
+  #extensionMap span {
+    display: none;
+  }
+  #cameraBar:has(:is(#campusMap, #extensionMap):not([hidden])) #sight {
+    max-width: calc(100vw - 205px);
+  }
+  .metro .funding {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .metro .funding > :is(h3, b, p) {
+    grid-column: 1/-1;
+  }
+  .metro .funding .row {
+    flex-direction: column;
+    align-items: start;
+    gap: 2px;
+  }
+}
+.metro .itineraryList {
+  display: flex;
+  flex-direction: column;
+}
+.routeStop {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  border-bottom: 1px solid #dfe7ec;
+  min-height: 36px;
+  padding: 7px 0;
+  font-size: 14px;
+  gap: 8px;
+  color: #205170;
+}
+.routeStop svg,
+.routeStop small {
+  flex-shrink: 0;
+}
+.routeStop small {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.routeStop.locked {
+  color: #647587;
+}
+.routeStop.served {
+  color: #016a60;
+}
+.routeStop:hover {
+  background-color: #eaf3fa;
+}
+.pin.site.locked i {
+  background: #637481;
+  color: #fff;
+  display: grid;
+  place-items: center;
+}
+.pin.site.locked i:before {
+  content: none;
+}
+.pin.site.locked b {
+  color: #405161;
+  background: #f2f5fa;
+}

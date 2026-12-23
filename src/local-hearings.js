@@ -1,0 +1,268 @@
+// The groups are fictional. HEARING-SOURCES.md links the local debates.
+// Rates are per qualifying service day. A game grant covers one home date.
+export const localHearings = {
+  brooklyn: {
+    name: 'Brooklyn', scene: 'viaduct', route: 'west',
+    intro: 'The trains already pass the shops near the maintenance yard. Who would use a platform here, and could the city afford to keep it running?',
+    requests: {
+      shifts: {
+        at: 'brooklyn', days: 'weekdays', rate: 180000,
+        group: 'Riverside Avenue staff', name: 'The opening shift',
+        quote: 'We’re already behind the counter when the office crowd arrives. Can you keep a round trip under four dollars?',
+        rules: { fare: 1.75, riders: 800 },
+        reply: 'The early crew’s been riding in together. Even the new hires know which stop to take.',
+        missed: 'We’re still splitting the cost of a ride to work on some mornings.',
+      },
+      yard: {
+        at: 'brooklyn', days: 'daily', rate: 190000,
+        group: 'Brooklyn ratepayers', name: 'The yard platform',
+        quote: 'A platform by the shops sounds simple. Could we see what it costs to run each ride once the trains stop here?',
+        rules: { riders: 1200, cost: 2.1 },
+        reply: 'A week of busy platforms and a bill we can live with. That’s what we wanted to see.',
+        missed: 'We still have questions about how many people are riding for what we spend.',
+      },
+    },
+  },
+  riverside: {
+    name: 'Riverside', scene: 'grove', route: 'west',
+    intro: 'Market visitors come for the river on weekends. Along Park Street, shop crews need a way to reach Five Points throughout the week.',
+    requests: {
+      market: {
+        at: 'arts', days: 'weekends', rate: 560000,
+        group: 'Arts Market vendors', name: 'Market weekends',
+        quote: 'Our customers want to walk the riverfront and visit Five Points in one trip. Give them a stop at both ends.',
+        rules: { also: 'fivepoints', fare: 2 },
+        reply: 'People lingered at our tables before heading up to Five Points for lunch.',
+        missed: 'Customers still asked which way to walk back to their cars after the market.',
+      },
+      shops: {
+        at: 'fivepoints', days: 'weekdays', rate: 270000,
+        group: 'Five Points shop crews', name: 'Park Street shifts',
+        quote: 'The matinee brings a crowd, but we’re here every morning with the deliveries. We’d use a covered stop in every season.',
+        rules: { upgrade: true, riders: 1100 },
+        reply: 'Staff from both sides of Park Street have started meeting under the canopy.',
+        missed: 'It’s still hard to convince the early crew to leave their cars at home.',
+      },
+    },
+  },
+  avondale: {
+    name: 'Avondale', scene: 'grove', route: 'west',
+    intro: 'Parking fills up along St. Johns Avenue. Restaurant crews want an affordable commute. Neighbors want visitors to leave their cars outside the shopping district.',
+    requests: {
+      tables: {
+        at: 'avondale', days: 'daily', rate: 150000,
+        group: 'Restaurant crews', name: 'Seven days at the Shoppes',
+        quote: 'Our busiest shifts fall on the weekend. A weekday discount alone wouldn’t do much for us.',
+        rules: { fare: 1.75, riders: 850 },
+        reply: 'We put the Skyway directions right next to the shift schedule in the kitchen.',
+        missed: 'We still have staff circling the block before their shifts.',
+      },
+      parking: {
+        at: 'avondale', days: 'weekends', rate: 780000,
+        group: 'Edgewood neighbors', name: 'A walk to the Shoppes',
+        quote: 'An Edgewood stop would let our families reach the Shoppes without trying to park on a side street.',
+        rules: { also: 'edgewood', upgrade: true },
+        reply: 'We walked down to Edgewood and rode the rest of the way with the stroller.',
+        missed: 'Our weekend plans still start with figuring out where to park.',
+      },
+    },
+  },
+  springfield: {
+    name: 'Springfield', scene: 'skyline', route: 'north',
+    intro: 'A northbound line could serve the small businesses on Main Street or bring patients closer to the clinics on 8th Street.',
+    requests: {
+      main: {
+        at: 'main', days: 'weekends', rate: 495000,
+        group: 'Main Street businesses', name: 'Saturday on Main',
+        quote: 'Visitors know how to get downtown. We want them to come a few blocks farther north for the weekend.',
+        rules: { riders: 900, fare: 2.25 },
+        reply: 'We saw people step off the train and walk the whole row of storefronts.',
+        missed: 'We still get calls asking whether it’s worth taking the train up here.',
+      },
+      clinics: {
+        at: 'health', days: 'weekdays', rate: 340000,
+        group: 'UF Health families', name: '8th Street appointments',
+        quote: 'Some of us change rides at Main. We need a short trip from there and an elevator when we reach the hospital.',
+        rules: { link: 'eighth', upgrade: true },
+        reply: 'We got from Main to the clinic with time to sit down before our appointments.',
+        missed: 'We’re still booking rides in advance for clinic days.',
+      },
+    },
+  },
+  'san-marco': {
+    name: 'San Marco', scene: 'grove',
+    intro: 'The old San Marco platform is on the Southbank. South of the freight tracks, families want the library within reach and merchants want trains to the Square.',
+    requests: {
+      square: {
+        at: 'square', days: 'weekends', rate: 740000,
+        group: 'Square merchants', name: 'Past the freight tracks',
+        quote: 'Our guests see San Marco on a station sign and think they’ve arrived. Give them a direct stretch of track to the Square.',
+        rules: { link: 'sanmarco', riders: 1000 },
+        reply: 'Our directions finally fit on the back of a theater ticket.',
+        missed: 'People still call us from the Southbank wondering how to finish the trip.',
+      },
+      books: {
+        at: 'library', days: 'weekdays', rate: 185000,
+        group: 'Library families', name: 'Afternoons at the library',
+        quote: 'A round trip adds up with three kids. We’d like to bring the stroller aboard and still have money for a snack.',
+        rules: { upgrade: true, fare: 1.75 },
+        reply: 'We made it to the afternoon programs with the stroller and a bag full of books.',
+        missed: 'A few families had to skip the trip to the library this week.',
+      },
+    },
+  },
+  stadium: {
+    name: 'Stadium District', scene: 'gameday', route: 'arlington',
+    intro: 'One budget covers two very different crowds on Bay Street. Thousands leave EverBank together, while the hotel and offices need service between games.',
+    requests: {
+      kickoff: {
+        at: 'stadium', days: 'game', rate: 2200000,
+        group: 'Jaguars supporters', name: 'The final whistle',
+        quote: 'We all head for the gates at once. Before you promise us a ride, how many fans can your trains actually carry?',
+        rules: { fans: 2700, fare: 2.25 },
+        reply: 'We traded the long walk back to the parking lot for a ride from EverBank.',
+        missed: 'Some of our group went back to arranging a pickup after the game.',
+      },
+      waterfront: {
+        at: 'eastbay', days: 'daily', rate: 210000,
+        group: 'East Bay employees', name: 'Between home games',
+        quote: 'We staff the Four Seasons and One Tower Court all week. Our shifts don’t follow the football calendar.',
+        rules: { upgrade: true, riders: 780 },
+        reply: 'We could count on a covered stop across Bay Street even on a quiet Sunday.',
+        missed: 'The hotel runs every day. We still need a dependable stop on the quiet ones.',
+      },
+    },
+  },
+  downtown: {
+    name: 'Downtown', scene: 'skyline',
+    intro: 'A show on Forsyth Street can empty into traffic just as the restaurants along Bay Street fill up. The riverfront has a different crowd on weekdays.',
+    requests: {
+      encore: {
+        at: 'florida', days: 'weekends', rate: 625000,
+        group: 'Florida Theatre patrons', name: 'Show traffic',
+        quote: 'The last time the streets were blocked, even our ride home couldn’t find us. Can we walk to a train instead?',
+        rules: { link: 'johnson', interval: 8 },
+        reply: 'We knew exactly where to meet after the show, even with the detours.',
+        missed: 'We still have to leave a little early to get ahead of the traffic.',
+      },
+      riverfront: {
+        at: 'shipyards', days: 'weekdays', rate: 295000,
+        group: 'Bay Street commuters', name: 'East along the river',
+        quote: 'We work between the offices and the stadium. A train that only fills up for football won’t keep this part of Bay Street moving.',
+        rules: { riders: 750, upgrade: true },
+        reply: 'There’s a steady stream of people heading to work from the waterfront stop.',
+        missed: 'We’re still seeing coworkers rely on parking passes for the weekday trip.',
+      },
+    },
+  },
+  lavilla: {
+    name: 'LaVilla', scene: 'viaduct',
+    intro: 'LaVilla is both a transfer point and a neighborhood. Visitors need an easy change at the terminal. Students need to reach the new UF buildings along Forsyth.',
+    requests: {
+      terminal: {
+        at: 'lavilla', days: 'daily', rate: 130000,
+        group: 'Terminal passengers', name: 'A change with luggage',
+        quote: 'Coming off a long bus trip, we need a lift to the platform and a train before the kids fall asleep.',
+        rules: { upgrade: true, interval: 7 },
+        reply: 'The bags went straight into the lift and we caught the next train downtown.',
+        missed: 'We’re still allowing extra time for the change with our bags.',
+      },
+      uf: {
+        at: 'uf-lavilla', days: 'weekdays', rate: 245000,
+        group: 'UF campus commuters', name: 'Forsyth Street classes',
+        quote: 'We’ll be arriving from all over the county. If the train reaches campus, we won’t all need parking permits.',
+        rules: { fare: 2, riders: 900 },
+        reply: 'We’ve started meeting at the Forsyth stop before the first class.',
+        missed: 'Some of us are still looking for parking within a walk of class.',
+      },
+    },
+  },
+  southbank: {
+    name: 'Southbank', scene: 'skyline',
+    intro: 'Freight trains can hold up a street shuttle. On the Southbank the choice is between improving the riverfront platforms and carrying riders farther toward the hospital.',
+    requests: {
+      riverwalk: {
+        at: 'riverplace', days: 'weekends', rate: 435000,
+        group: 'Riverwalk families', name: 'A sheltered Riverwalk stop',
+        quote: 'We cross the river for the fountain. The toughest part with grandparents is getting back up to the platform.',
+        rules: { upgrade: true, fare: 2 },
+        reply: 'Three generations made the trip across the river together.',
+        missed: 'We’re still dropping relatives off before looking for parking.',
+      },
+      hospital: {
+        at: 'kings', days: 'weekdays', rate: 310000,
+        group: 'Southbank shift workers', name: 'From Kings to the hospital',
+        quote: 'When the crossing gates come down, our ride to Baptist can sit there for ages. Bring the Skyway closer to work.',
+        rules: { also: 'baptist', riders: 580 },
+        reply: 'Colleagues are riding in from Kings instead of waiting at the crossing.',
+        missed: 'We still have to budget extra time to reach the hospital from Kings.',
+      },
+    },
+  },
+  eastside: {
+    name: 'Eastside', scene: 'gameday', route: 'arlington',
+    intro: 'A. Philip Randolph Boulevard fills with fans on game days. Residents want a stop they can use for errands and work the rest of the week.',
+    requests: {
+      errands: {
+        at: 'randolph', days: 'weekdays', rate: 195000,
+        group: 'Eastside households', name: 'Randolph on a workday',
+        quote: 'The road outside our homes is an easy walk to the stadium. A low fare into town would do more for our weekly budget.',
+        rules: { fare: 1.5, riders: 700 },
+        reply: 'A trip into town and back fits into the grocery budget again.',
+        missed: 'We still have to put off a few errands until someone can drive.',
+      },
+      gates: {
+        at: 'randolph', days: 'game', rate: 1450000,
+        group: 'Boulevard vendors', name: 'Two ways out',
+        quote: 'When the gates open, fans crowd the sidewalks by our stalls. Give people a choice of stations on the way out.',
+        rules: { also: 'stadium', upgrade: true },
+        reply: 'Fans could leave through Randolph or EverBank without everyone turning the same corner.',
+        missed: 'We still had one big crowd trying to leave the same way.',
+      },
+    },
+  },
+  'new-town': {
+    name: 'New Town', scene: 'grove',
+    intro: 'New housing and a track are planned at Edward Waters. Students who commute today worry that a station built for big meets will overlook ordinary class days.',
+    requests: {
+      tuition: {
+        at: 'waters', days: 'weekdays', rate: 215000,
+        group: 'Edward Waters students', name: 'Commuting to class',
+        quote: 'Even a small fare increase gets expensive when we’re riding twice a day, five days a week.',
+        rules: { fare: 1.5, riders: 950 },
+        reply: 'We can set aside fifteen dollars on Monday and know the week’s rides are covered.',
+        missed: 'The cost of getting to class is still a worry for our commuters.',
+      },
+      track: {
+        at: 'waters', days: 'weekends', rate: 590000,
+        group: 'Campus meet volunteers', name: 'A crowd at the track',
+        quote: 'Families visiting for a meet need shelter. We want them to find the train from LaVilla without another change.',
+        rules: { link: 'lavilla', upgrade: true },
+        reply: 'We can send visiting families straight from LaVilla to a sheltered campus stop.',
+        missed: 'We still need volunteers on the corner helping visitors reach campus.',
+      },
+    },
+  },
+  durkeeville: {
+    name: 'Durkeeville', scene: 'grove',
+    intro: 'Neighbors see the S-Line trail as a way to reach a train on foot. Others want a connection to the clinics east of Myrtle Avenue.',
+    requests: {
+      trail: {
+        at: 'durkee', days: 'weekends', rate: 415000,
+        group: 'S-Line walkers', name: 'From trail to platform',
+        quote: 'We’d like to walk by J.P. Small Park and ride back with the kids. A covered stop would help in the afternoon heat.',
+        rules: { upgrade: true, riders: 550 },
+        reply: 'We got to walk one way and cool off under the canopy on the way home.',
+        missed: 'We’re still planning our walks around where we can leave a second car.',
+      },
+      clinic: {
+        at: 'durkee', days: 'weekdays', rate: 265000,
+        group: 'Myrtle Avenue families', name: 'A ride to UF Health',
+        quote: 'The clinic is close enough to see on a map. It takes a lot longer when we have to ask someone for a ride.',
+        rules: { also: 'health', fare: 2 },
+        reply: 'Our neighbors could take the train to appointments without finding a driver.',
+        missed: 'We’re still passing around a list of neighbors who can drive on clinic days.',
+      },
+    },
+  },
+}

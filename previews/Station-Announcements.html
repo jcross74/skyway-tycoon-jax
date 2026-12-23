@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Station announcements · Skyway Tycoon</title>
+  <link rel="icon" href="/railmark.svg">
+  <style>
+    @font-face { font-family: Barlow; font-weight: 700; src: url('/type/BarlowCondensed-Bold.ttf'); font-display: swap }
+    @font-face { font-family: Barlow; font-weight: 500; src: url('/type/BarlowCondensed-Medium.ttf'); font-display: swap }
+    * { box-sizing: border-box }
+    [hidden] { display: none !important }
+    body {
+      --ink: #10324a; --paper: #fff5dd; --teal: #00665f; --gold: #ffbc35; --brick: #a24024;
+      --sheet: url(/stock.svg), var(--paper);
+      --gutter: clamp(14px, 4vw, 44px);
+      margin: 0; color: var(--ink); background: #092639; font: 16px/1.38 Georgia, serif;
+    }
+    main { max-width: 980px; margin: 0 auto; min-height: 100vh; background: var(--sheet) }
+    header {
+      padding: 24px var(--gutter) 22px; color: var(--paper);
+      background: var(--ink) url(/stock.svg); border-bottom: 6px solid var(--gold);
+    }
+    header div, .tools, .legend { display: flex; align-items: center; gap: 14px }
+    header div, .legend { text-transform: uppercase; font: 700 16px/1 Barlow, sans-serif; letter-spacing: .11em }
+    header div { color: #93ddd1 }
+    header div::after { content: ''; flex: 1; border-top: 4px double #93ddd1 }
+    h1 { font: 700 clamp(36px, 7vw, 68px)/1 Barlow, sans-serif; text-transform: uppercase; margin: 12px 0 0 }
+    .controls { position: sticky; top: 0; z-index: 1; background: var(--sheet) }
+    .tools { padding: 14px var(--gutter); flex-wrap: wrap; gap: 10px }
+    input {
+      min-width: 0; width: 100%; flex: 1 1 250px; color: var(--ink); background: #fffaf0;
+      border: 1px solid #93896c; border-radius: 0; padding: 9px 12px; font: 500 19px/1.2 Barlow, sans-serif;
+    }
+    input::placeholder { color: #46616a }
+    #status { font: 500 18px/1.2 Barlow, sans-serif; flex: auto }
+    button { cursor: pointer; border: none; color: inherit; background: none; font: inherit }
+    :focus-visible { outline: 3px solid var(--brick); outline-offset: 2px }
+    #stop {
+      min-height: 44px; padding: 0 16px; color: var(--paper); background: var(--brick);
+      display: flex; align-items: center; gap: 9px; font: 700 19px/1 Barlow, sans-serif;
+    }
+    #stop::before { content: ''; width: 11px; height: 11px; background: currentColor }
+    .legend { justify-content: space-between; background: var(--teal); color: var(--paper); padding: 10px var(--gutter) }
+    .call {
+      width: 100%; display: grid; align-items: center; gap: 5px 20px;
+      grid-template-columns: 34px minmax(180px, 30%) 1fr;
+      padding: 14px var(--gutter); text-align: left; border-bottom: 1px solid #b6ae91;
+      scroll-margin-top: 145px;
+    }
+    .call:focus-visible { outline-offset: -4px }
+    .call:hover { background: #ffbc3524 }
+    .call[aria-pressed=true] { background: #ffe29d; box-shadow: inset 6px 0 var(--brick) }
+    .call::before {
+      content: ''; width: 32px; height: 32px; background: var(--teal);
+      clip-path: polygon(21% 13%, 91% 50%, 21% 87%);
+    }
+    .call[aria-pressed=true]::before { background: var(--brick); clip-path: inset(22%) }
+    .call strong { font: 700 22px/1.06 Barlow, sans-serif }
+    .call small {
+      display: block; margin-top: 5px; color: var(--brick); font: 500 15px/1.1 Barlow, sans-serif;
+      letter-spacing: .065em; text-transform: uppercase;
+    }
+    .views {
+      grid-column: 2 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px; margin-top: 8px; align-items: start;
+    }
+    .views span { background: #fffaf0; padding: 4px 4px 6px; text-align: center; font: 500 16px/1.1 Barlow, sans-serif }
+    .views img { display: block; width: 100%; aspect-ratio: 9 / 5; margin-bottom: 5px }
+    .views .current { color: #fffaf0; background: var(--teal); outline: 2px solid var(--teal) }
+    #empty { padding: 18px var(--gutter); margin: 0 }
+    @media (max-width: 650px) {
+      header { padding-block: 18px }
+      header div, .legend { font-size: 14px; letter-spacing: .06em }
+      .tools { padding-block: 10px }
+      input { flex-basis: 100% }
+      .call { grid-template-columns: 28px 1fr; gap: 7px 12px; scroll-margin-top: 174px }
+      .call::before { grid-row: 1 / 3; width: 26px; height: 26px }
+      .call strong { font-size: 21px }
+      .call small { display: inline-block; margin-left: 10px; font-size: 14px }
+      .call span { font-size: 15px }
+      .views { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 4px }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div><img src="/railmark.svg" alt="" width="32" height="30"> Jacksonville Skyway</div>
+      <h1>Station announcements</h1>
+    </header>
+    <div class="controls">
+      <div class="tools">
+        <input id="search" type="search" placeholder="Search by station, landmark or district" aria-label="Search by station, landmark or district" aria-controls="calls">
+        <span id="status" role="status">Select a station to listen.</span>
+        <button id="stop" hidden>Stop</button>
+      </div>
+      <div class="legend"><span>Station directory</span><span id="count" aria-live="polite"></span></div>
+    </div>
+    <section id="calls" aria-label="Station announcements"></section>
+    <p id="empty" hidden>No matching stations. Try a different name or clear the search.</p>
+  </main>
+  <script type="module">
+    import { namedStops } from '../src/service-map.js'
+    import { intercomScript, exitRecording } from '../src/intercom.js'
+    import { arrivalSites } from '../src/arrival-sites.js'
+    import { printIndex, printUrl } from '../src/arrival-prints.js'
+
+    const lines = intercomScript()
+    const calls = document.querySelector('#calls')
+    const search = document.querySelector('#search')
+    const status = document.querySelector('#status')
+    const stop = document.querySelector('#stop')
+    let context, active
+
+    function finish(message = 'Select a station to listen.') {
+      if (active) {
+        active.controller.abort()
+        for (const source of active.sources) source.stop()
+        active.current?.classList.remove('current')
+        active.button.setAttribute('aria-pressed', 'false')
+        active = null
+      }
+      stop.hidden = true
+      status.textContent = message
+    }
+
+    async function play(button, station, clips) {
+      const toggleOff = active?.button === button
+      finish()
+      if (toggleOff) return
+      const call = active = { button, controller: new AbortController(), sources: [] }
+      button.setAttribute('aria-pressed', 'true')
+      status.textContent = 'Loading ' + station.name + '…'
+      stop.hidden = false
+      try {
+        context ??= new AudioContext()
+        await context.resume()
+        const buffers = await Promise.all(clips.map(async id => {
+          const response = await fetch('/intercom/' + id + '.mp3', { signal: call.controller.signal })
+          if (!response.ok) throw Error(id)
+          return context.decodeAudioData(await response.arrayBuffer())
+        }))
+        if (active !== call) return
+        let at = context.currentTime + 0.025
+        const gap = 0.14
+        const directionsAt = at + buffers[0].duration + gap
+        for (const buffer of buffers) {
+          const source = context.createBufferSource()
+          source.buffer = buffer
+          source.connect(context.destination)
+          source.start(at)
+          call.sources.push(source)
+          at += buffer.duration + gap
+        }
+        status.textContent = 'Playing ' + station.name
+        call.sources.at(-1).onended = () => { if (active === call) finish() }
+        const views = button.querySelector('.views').children
+        function highlight() {
+          if (active !== call) return
+          const current = views[printIndex(station.id, context.currentTime - directionsAt, buffers[1].duration)]
+          if (call.current !== current) {
+            call.current?.classList.remove('current')
+            current?.classList.add('current')
+            call.current = current
+          }
+          requestAnimationFrame(highlight)
+        }
+        if (buffers[1]) highlight()
+      } catch {
+        if (active === call) finish('Couldn’t play ' + station.name + '. Try again.')
+      }
+    }
+
+    const normalize = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f’'.]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim()
+    const rows = [...namedStops.values()].sort((a, b) => a.name.localeCompare(b.name, 'en')).map(station => {
+      const clips = [station.id, exitRecording(station)].filter(Boolean)
+      const caption = clips.map(key => lines.get(key)).join(' ')
+      const button = document.createElement('button')
+      button.className = 'call'
+      button.setAttribute('aria-label', 'Play ' + station.name)
+      button.setAttribute('aria-pressed', 'false')
+      button.innerHTML = '<strong><small></small></strong><span></span>'
+      button.querySelector('strong').prepend(station.name)
+      button.querySelector('small').textContent = station.district
+      const script = button.querySelector('span')
+      script.id = 'script-' + station.id
+      script.textContent = caption
+      button.setAttribute('aria-describedby', script.id)
+      button.onclick = () => play(button, station, clips)
+      const places = arrivalSites.get(station.id)
+      const views = document.createElement('span')
+      views.className = 'views'
+      for (const [index, place] of places.entries()) {
+        const label = document.createElement('span')
+        const photo = new Image()
+        photo.alt = ''
+        photo.loading = 'lazy'
+        photo.src = printUrl(station.id, index)
+        label.append(photo, place.name)
+        views.append(label)
+      }
+      button.append(views)
+      calls.append(button)
+      return { button, words: normalize([station.district, station.name, caption, ...places.map(p => p.name)].join(' ')) }
+    })
+
+    function filter() {
+      const terms = normalize(search.value).split(' ')
+      let visible = 0
+      for (const { button, words } of rows) {
+        button.hidden = !terms.every(term => words.includes(term))
+        if (!button.hidden) visible++
+      }
+      document.querySelector('#count').textContent = visible + ' of ' + rows.length
+      document.querySelector('#empty').hidden = visible !== 0
+    }
+    stop.onclick = () => {
+      const button = active?.button
+      finish()
+      if (button && !button.hidden) button.focus({ preventScroll: true })
+      else search.focus()
+    }
+    search.oninput = filter
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && active) finish() })
+    document.addEventListener('visibilitychange', () => { if (document.hidden) finish() })
+    filter()
+  </script>
+</body>
+</html>

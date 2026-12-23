@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="395" viewBox="0 0 700 395">
+<title>Skyway Tycoon</title>
+<defs>
+  <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#ffe571"/><stop offset="1" stop-color="#fb7828"/></linearGradient>
+  <linearGradient id="snow" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".58" stop-color="#fffcdf"/><stop offset=".59" stop-color="#f8f0c6"/><stop offset="1" stop-color="#ffe7a7"/></linearGradient>
+  <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff37a"/><stop offset=".46" stop-color="#ffd440"/><stop offset=".48" stop-color="#ffbd29"/><stop offset="1" stop-color="#ff9131"/></linearGradient>
+  <linearGradient id="glass" x2=".32" y2="1"><stop stop-color="#20678a"/><stop offset="1" stop-color="#0b2b44"/></linearGradient>
+  <path id="sky" fill-rule="evenodd" d="M90 30H38Q34 30 34 34V40L75 52Q90 56 90 73V96Q90 120 67 120H0V90H51Q56 90 56 86V80L15 68Q0 64 0 47V24Q0 0 24 0H90Z
+    M99 0H135V44L163 0H202L162 58L204 120H161L135 76V120H99Z
+    M207 0H246L262 43L279 0H317L279 76V120H243V76Z
+    M319 0H355L362 67L377 0H408L420 67L431 0H466L443 120H403L391 62L377 120H337Z
+    M446 120L480 0H530L564 120H527L523 99H490L485 120ZM496 72H517L506 24Z
+    M540 0H580L596 43L612 0H650L613 76V120H577V76Z"/>
+  <path id="tycoon" fill-rule="evenodd" d="M0 0H63V20H44V76H19V20H0Z
+    M71 0H97L108 27L119 0H145L120 49V76H96V49Z
+    M213 0V21H181Q176 21 176 26V50Q176 55 181 55H213V76H169Q151 76 151 58V18Q151 0 169 0Z
+    M244 0H276Q294 0 294 18V58Q294 76 276 76H244Q226 76 226 58V18Q226 0 244 0ZM251 23V53Q251 56 254 56H266Q269 56 269 53V23Q269 20 266 20H254Q251 20 251 23Z
+    M327 0H359Q377 0 377 18V58Q377 76 359 76H327Q309 76 309 58V18Q309 0 327 0ZM334 23V53Q334 56 337 56H349Q352 56 352 53V23Q352 20 349 20H337Q334 20 334 23Z
+    M392 0H418L440 40V0H463V76H437L415 36V76H392Z"/>
+</defs>
+<g stroke-linejoin="round" stroke-linecap="round">
+  <!-- Downtown and the St Johns, behind the elevated train -->
+  <g transform="translate(350 156)">
+    <circle r="146" fill="url(#sun)" stroke="#082e46" stroke-width="11"/>
+    <circle r="138" fill="none" stroke="#fff9cd" stroke-width="5"/>
+    <path fill="#fff4bd" d="M-219-60H-23L-152-54ZM-264-42H-62L-174-35ZM-207-25H-50L-128-17ZM84-52L200-62H77ZM68-32L244-44H53Z"/>
+    <path fill="#11728a" stroke="#092f46" stroke-width="4" d="M-184 36V-17H-153V-31H-133V-49H-108V-78L-92-97L-75-78V-29H-58V-63H-39V-114H-31V-124H-7V-114H1V-49H29V-70H55V-14H101V-56H126V-33H155V-22H170V30Z"/>
+    <path fill="#5fc7c3" d="M-105-76L-92-91V-27H-105ZM-36-110H-24V-45H-36ZM-130-46H-122V-23H-130Z"/>
+    <path stroke="#0a3048" stroke-width="4" d="M-31-139V-123M-8-139V-123"/>
+  </g>
+  <g transform="rotate(-5 350 158)">
+    <path fill="#009a9d" stroke="#082e46" stroke-width="10" d="M66 177Q265 118 591 113L639 131Q278 177 161 228Z"/>
+    <path fill="#fcf6d3" stroke="#082e46" stroke-width="9" d="M80 158Q236 98 380 74L407 146Q203 149 80 158Z"/>
+    <path fill="#12668b" d="M122 147Q244 109 354 90V133Z"/>
+    <path stroke="#082e46" stroke-width="7" d="M205 123V153M253 108V148M315 91V150"/>
+    <path fill="#d6eff0" stroke="#082e46" stroke-width="10" d="M271 155V101Q271 91 286 88L419 58Q447 52 465 53L496 56Q521 58 530 74L550 121Q562 152 538 160L473 177Z"/>
+    <path fill="#fffce4" d="M280 106V102Q280 96 290 94L421 63L472 63L433 80Z"/>
+    <path fill="#082e46" d="M276 107L428 80V128L275 135Z"/>
+    <path fill="#3787a5" d="M285 110L414 87V100L285 118Z"/>
+    <path stroke="#e4f6e8" stroke-width="6" d="M301 102V135M328 98V135M362 93V135M400 84V131"/>
+    <path fill="#0885ba" d="M276 139L436 132L441 164L276 151Z"/>
+    <path fill="#ffba28" d="M277 142L429 137L440 144L275 148Z"/>
+    <path fill="#fffce5" stroke="#082e46" stroke-width="7" d="M453 57L499 59Q518 60 527 76L549 124Q562 153 539 162L467 171Q443 171 436 146L424 84Q421 57 453 57Z"/>
+    <path fill="url(#glass)" stroke="#082e46" stroke-width="6" d="M455 73L498 75Q510 75 517 88L533 122Q535 127 528 127L459 132Q447 132 446 121L437 86Q435 73 455 73Z"/>
+    <path fill="#5695a8" d="M443 85Q443 79 453 79H477L454 116ZM486 80H503L473 125H460Z"/>
+    <path fill="#0089b0" d="M442 136Q479 146 550 129L548 150Q528 162 461 166L447 156Z"/>
+    <path stroke="#fff2a4" stroke-width="8" d="M458 146L472 148M529 144L540 141"/>
+    <path stroke="#082e46" stroke-width="5" d="M328 118V153M363 114V154M401 97V154"/>
+  </g>
+  <g transform="translate(37 169) skewY(-4) skewX(-10)" stroke="#092d44">
+    <use href="#sky" y="15" stroke-width="28"/>
+    <use href="#sky" y="8" stroke-width="23" fill="#188aa5" paint-order="stroke"/>
+    <use href="#sky" stroke-width="12" fill="url(#snow)" paint-order="stroke"/>
+    <path d="M21 143H581L557 200H64Z" fill="#092d44" stroke-width="17"/>
+    <path fill="#04b3b4" stroke="none" d="M16 142H108V155H28ZM33 163H109V176H45ZM52 184H113V197H64ZM504 142H603L590 155H504ZM504 163H581L569 176H504ZM504 184H561L549 197H504Z"/>
+    <g transform="translate(100 134) scale(.9 1)">
+      <use href="#tycoon" y="7" stroke-width="22"/>
+      <use href="#tycoon" stroke-width="11" fill="url(#gold)" paint-order="stroke"/>
+    </g>
+  </g>
+</g></svg>

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Mayor Brooks · Skyway Tycoon</title>
+    <link rel="icon" href="/railmark.svg" />
+    <style>
+      @import '../src/poster.css';
+      @font-face {
+        font-family: Barlow;
+        src: url('/type/BarlowCondensed-Bold.ttf');
+      }
+      * { box-sizing: border-box }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        padding: 3vw;
+        display: grid;
+        place-items: center;
+        background: #10324a;
+        color: var(--ink);
+      }
+      main {
+        display: grid;
+        grid-template-columns: 44% 1fr;
+        width: min(100%, 950px, 152vh);
+        background: var(--stock), var(--paper);
+        box-shadow: var(--shadow);
+      }
+      video { width: 100%; aspect-ratio: 3 / 4; align-self: center; background: #10324a }
+      section { padding: clamp(22px,4vw,46px); display: flex; gap: 20px; flex-direction: column }
+      header { color: var(--brick); font: 18px Barlow; letter-spacing: .07em; text-transform: uppercase }
+      h1 { margin: -12px 0 0; font: 400 clamp(34px,4.8vw,56px)/1.12 var(--brush); text-wrap: balance }
+      blockquote { flex: 1; margin: 0; font: italic clamp(18px,2vw,22px)/1.48 Georgia,serif }
+      label { display: grid; gap: 7px; color: var(--teal); font: 18px Barlow }
+      select {
+        width: 100%; padding: 10px 38px 10px 13px; cursor: pointer;
+        font: 20px Barlow; color: var(--paper); appearance: none; border: none;
+        background: var(--teal) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 7l6 6 6-6' fill='none' stroke='%23fff5dd' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center / 19px;
+      }
+      select:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px }
+      @media(max-width: 720px) {
+        main { width: min(100%,450px); grid-template-columns: 1fr }
+        video { max-height: 52dvh; object-fit: contain }
+        section { gap: 15px }
+        label { order: -1 }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <video controls playsinline preload="metadata" aria-describedby="quote"></video>
+      <section>
+        <header>Mayor Evelyn Brooks · Jacksonville</header>
+        <h1></h1>
+        <blockquote id="quote"></blockquote>
+        <label><span></span><select aria-label="Choose a briefing"></select></label>
+      </section>
+    </main>
+    <script type="module">
+      import { briefings } from '../src/mayor.js'
+      import { followDialogue } from '../src/dialogue.js'
+      const names = {
+        brooklyn: 'Brooklyn', fivepoints: 'Five Points', avondale: 'Avondale',
+        main: 'Springfield', square: 'San Marco Square', arena: 'Arena & ballpark',
+        stadium: 'EverBank Stadium', arlington: 'Arlington', regency: 'Regency',
+        north: 'FSCJ North', west: 'Kent Campus', south: 'Deerwood',
+        southeast: 'UNF & Town Center', campuses: 'College connections',
+        airport: 'Jacksonville International', cecil: 'Cecil Center', beaches: 'The Beaches',
+        complete: 'A city connected', local: 'A second stop', fleet: 'More trains',
+        upgrade: 'Station upgrades', fares: 'Balancing fares', metro: 'Metro expansion',
+        victory: 'Campaign victory',
+      }
+      const menu = document.querySelector('select')
+      const player = document.querySelector('video')
+      const quote = document.querySelector('#quote')
+      let events
+      for (const id of Object.keys(briefings)) menu.add(new Option(names[id] || id, id))
+      function show(id, play) {
+        events?.abort()
+        events = new AbortController()
+        const { signal } = events
+        menu.value = id
+        document.querySelector('label span').textContent = 'Briefing ' + (menu.selectedIndex + 1) + ' of ' + menu.length
+        document.querySelector('h1').textContent = names[id]
+        quote.textContent = '“' + briefings[id] + '”'
+        quote.classList.remove('waiting')
+        player.setAttribute('aria-label', names[id] + ' briefing')
+        player.poster = '/mayor/' + id + '.webp'
+        player.src = '/mayor/' + id + '.mp4'
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          const dialogue = followDialogue(quote, [id], player, { signal })
+          player.addEventListener('play', () => dialogue?.cue(), { signal, once: true })
+          player.addEventListener('error', () => dialogue?.showAll(), { signal })
+        }
+        if (play) player.play().catch(() => {})
+      }
+      menu.addEventListener('change', () => {
+        history.replaceState(null, '', '#' + menu.value)
+        show(menu.value, true)
+      })
+      const open = () => show(Object.hasOwn(briefings, location.hash.slice(1)) ? location.hash.slice(1) : 'avondale', false)
+      window.addEventListener('hashchange', open)
+      open()
+    </script>
+  </body>
+</html>

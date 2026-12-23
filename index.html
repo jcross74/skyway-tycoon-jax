@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#122c47" />
+    <title>Skyway Tycoon · Jacksonville</title>
+    <link rel="icon" href="/railmark.svg" type="image/svg+xml" />
+    <style>
+      body {
+        margin: 0;
+        background: #b7dcba;
+        overflow: hidden;
+      }
+      canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+      }
+      #boot {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 16px;
+        background: #092633;
+        color: white;
+        font: 600 18px system-ui;
+        z-index: 20;
+        text-align: center;
+        padding: 30px;
+      }
+      #boot img {
+        width: min(68vw, 320px);
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="map" aria-label="Jacksonville 3D city"></canvas>
+    <canvas id="ink" aria-label="Skyway network. Drag to pan and scroll to zoom."></canvas>
+    <div id="markers"></div>
+    <svg id="briefingRoute" aria-hidden="true" hidden>
+      <polyline fill="none" stroke="none" />
+      <g class="routeDots"></g>
+      <circle class="routeHead" />
+      <circle class="routeStart" />
+      <circle class="routeEnd" />
+    </svg>
+    <div id="briefingOrigin" hidden aria-hidden="true"></div>
+    <div id="briefingPlace" hidden aria-hidden="true"></div>
+    <div id="hud"></div>
+    <main id="titleScreen" hidden></main>
+    <dialog id="dialog" aria-labelledby="dialogTitle" class="card"></dialog>
+    <div id="boot" role="status"><img alt="" src="/skyway-title.webp" />Loading Jacksonville…</div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

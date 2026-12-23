@@ -1,0 +1,210 @@
+body[data-tool='build'] .pin,
+.track-handle {
+  touch-action: none;
+}
+body[data-tool='build'] .pin:is(.open, .picked),
+.track-handle {
+  cursor: grab;
+}
+body[data-tool='build'] .pin.detail i {
+  opacity: 1;
+}
+.track-drag .pin.link-start,
+.track-drag .pin.snapped {
+  z-index: 5;
+}
+.track-drag .pin:is(.link-start, .snapped) i {
+  box-shadow:
+    0 0 0 4px var(--gold),
+    0 0 0 9px #ffcc465e;
+}
+.track-drag .pin:is(.link-start, .snapped) b {
+  color: var(--navy);
+  background: var(--gold);
+}
+.track-handle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 28px;
+  height: 28px;
+  margin: -14px;
+  border-radius: 50%;
+  z-index: 4;
+  pointer-events: auto;
+}
+.track-handle i {
+  display: grid;
+  place-items: center;
+  background: var(--gold);
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--navy);
+  box-shadow:
+    0 0 0 1.5px white,
+    0 2px 5px #162d46b0;
+}
+.track-handle[data-segment] i {
+  background: var(--navy);
+  width: 18px;
+  height: 18px;
+  color: #fff;
+  border: 2px solid var(--gold);
+}
+.track-handle[data-segment] i::after {
+  content: '+';
+  font:
+    700 15px/12px 'Outfit Variable',
+    sans-serif;
+}
+.track-handle[data-endpoint] i {
+  background: white;
+  border: 6px solid var(--gold);
+  width: 22px;
+  height: 22px;
+  box-shadow:
+    0 0 0 2px var(--navy),
+    0 0 0 4px white;
+}
+.track-handle:is(:hover, :focus-visible) i {
+  box-shadow:
+    0 0 0 2px white,
+    0 0 0 7px #ffcc46aa;
+}
+.track-drag .track-handle {
+  visibility: hidden;
+}
+#trackEstimate,
+.track-drag #panel > .body {
+  display: none;
+}
+.track-drag #trackEstimate {
+  display: grid;
+  gap: 14px;
+  padding: 17px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  overflow: auto;
+}
+#trackEstimate .itinerary {
+  position: relative;
+  display: grid;
+  gap: 12px;
+  padding-left: 26px;
+  font-size: 16px;
+}
+.itinerary::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 11px;
+  bottom: 11px;
+  border-left: 3px dashed #d69d00;
+}
+.itinerary b::before {
+  content: '';
+  background: white;
+  position: absolute;
+  border-radius: 50%;
+  left: 1px;
+  width: 8px;
+  height: 8px;
+  margin-top: 3px;
+  border: 4px solid var(--blue);
+}
+#planTo::before {
+  background: var(--gold);
+  border-color: var(--navy);
+}
+#planPrice {
+  font-size: 17px;
+}
+.track-drag #trackEstimate .pointer-quote {
+  position: fixed;
+  inset: 0 auto auto 0;
+  transform: translate(var(--quote-x), var(--quote-y));
+  pointer-events: none;
+  width: max-content;
+  white-space: nowrap;
+  gap: 11px;
+  padding: 6px 10px;
+  color: #fff9ed;
+  background: #102d40;
+  border-radius: 4px;
+  box-shadow: 0 2px 4px #051a2c59;
+  font:
+    700 15px/1.1 'Barlow Condensed',
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.pointer-quote #planPrice {
+  color: #ffd05a;
+  font-weight: 700;
+}
+#trackEstimate #planHelp {
+  font-size: 13px;
+}
+.planStops {
+  display: grid;
+  gap: 12px;
+}
+.planActions {
+  display: contents;
+}
+@media (max-width: 720px) {
+  .planStops {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .planStops label {
+    min-width: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+  }
+  .planStops select {
+    width: 100%;
+    max-width: 100%;
+    padding: 7px 4px;
+  }
+  #panel[data-kind='build'] .sheet {
+    padding: 7px 9px;
+    gap: 2px;
+  }
+  #panel[data-kind='build'] .body:has([data-action='confirm']) {
+    padding-top: 6px;
+    gap: 6px;
+  }
+  #panel[data-kind='build'] .body:has([data-action='confirm']) .planActions {
+    display: flex;
+    gap: 6px;
+  }
+  .planActions > div {
+    flex: 1;
+    gap: 3px;
+  }
+  .planActions button {
+    white-space: nowrap;
+    padding-inline: 3px;
+    font-size: 12px;
+  }
+  .planActions .pair svg {
+    display: none;
+  }
+  .track-drag #trackEstimate {
+    padding: 11px;
+    gap: 8px;
+  }
+  #trackEstimate .itinerary {
+    gap: 6px;
+  }
+}
+@media (pointer: coarse) {
+  .track-handle::before {
+    content: '';
+    position: absolute;
+    inset: -8px;
+    border-radius: 50%;
+  }
+}

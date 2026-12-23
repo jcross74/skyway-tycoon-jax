@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Brooklyn hearing · Skyway Tycoon</title>
+  <link rel="icon" href="/railmark.svg">
+  <style>
+    @import '../src/poster.css';
+    @font-face {font-family: Sign; src: url('/type/BarlowCondensed-Bold.ttf')}
+    @font-face {font-family: Book; src: url('/type/BarlowCondensed-Medium.ttf')}
+    * {box-sizing: border-box}
+    body {
+      margin: 0; min-height: 100dvh; padding: 12px;
+      display: grid; place-items: center;
+      color: var(--ink); background: var(--ink);
+      font: 19px/1.1 Sign, sans-serif;
+    }
+    main {
+      --gutter: clamp(12px, 3.5vw, 26px);
+      width: min(100%, 830px, max(460px, 150dvh - 550px));
+      background: var(--stock), var(--paper); box-shadow: var(--shadow);
+    }
+    header {border-bottom: 2px solid var(--ink)}
+    header div {
+      padding: 15px var(--gutter) 10px;
+      background: linear-gradient(90deg, var(--sky) 5%, transparent 62%);
+    }
+    header span {color: #84351a; font-size: 15px; text-transform: uppercase; letter-spacing: .11em}
+    h1 {margin: 4px 0 0; font: 400 44px/1 var(--brush); transform: rotate(-2deg); transform-origin: left}
+    .takes {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: clamp(10px, 2.2vw, 20px); margin-inline: var(--gutter);
+    }
+    button {font: inherit; color: inherit; border: 0; cursor: pointer; background: none; padding: 0}
+    button:focus-visible {outline: 3px solid var(--brick); outline-offset: 3px}
+    nav {display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 14px var(--gutter)}
+    .residentName {font-size: 26px}
+    nav small {display: block; font: 17px/1.2 Book, sans-serif; color: var(--brick)}
+    nav button {display: flex; align-items: center; gap: 7px; color: var(--teal); min-height: 44px}
+    nav button:hover {background: #ffc95540}
+    .takes button {position: relative; background: var(--ink); color: var(--paper); min-width: 0}
+    .takes button:hover {background: var(--teal)}
+    .takes button[data-state=pause] {background: var(--teal); box-shadow: 0 0 0 3px var(--teal)}
+    video, .residentPortrait {width: 100%; aspect-ratio: 3/4; display: block; pointer-events: none}
+    .bar {height: 3px; display: block; background: var(--gold); transform-origin: left; transform: scaleX(0)}
+    .control {display: flex; align-items: center; justify-content: center; gap: 8px; height: 43px; padding-bottom: 3px}
+    .control svg {color: var(--gold); display: none}
+    [data-state=listen] [data-icon=Play], [data-state=pause] [data-icon=Pause],
+    [data-state=replay] [data-icon=RotateCcw] {display: block}
+    .captions {display: grid; align-items: center; margin: 14px var(--gutter) 7px; text-align: center; text-wrap: balance}
+    q {grid-area: 1 / 1; font: italic clamp(17px, 1.5vw, 19px)/1.3 Georgia, serif}
+    q[hidden] {display: block; visibility: hidden}
+    #compare {
+      display: block; color: var(--teal); margin: 0 auto 5px;
+      font-size: 17px; min-height: 44px; text-decoration: underline; text-underline-offset: 4px;
+    }
+    #compare:hover {color: var(--brick)}
+    .wordNow {text-decoration: underline 2px var(--brick); text-underline-offset: 3px}
+    a {color: var(--teal)}
+    #launch, [role=status]:not(:empty) {display: block; margin: var(--gutter); text-align: center}
+    @media(max-width: 520px) {
+      body {padding: 6px}
+      header div {padding-block: 10px 8px}
+      h1 {font-size: 36px}
+      .residentName {font-size: 22px}
+      nav button {font-size: 17px}
+      nav small {font-size: 15px}
+      .control {gap: 4px; font-size: clamp(14px, 4.2vw, 18px)}
+      .control svg {width: 15px}
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="landscape viaduct">
+      <div><span>Public hearing</span><h1>Brooklyn</h1></div>
+    </header>
+    <a id="launch" href="http://127.0.0.1:5173/previews/Brooklyn-Flash.html">Open the comparison in Skyway Tycoon</a>
+    <article class="resident" data-take="quote">
+      <nav aria-label="Change speaker">
+        <div aria-live="polite"><span class="residentName"></span><small></small></div>
+        <button></button>
+      </nav>
+      <span hidden><button class="residentMute"></button></span>
+      <div class="takes">
+        <button class="flash" data-state="listen">
+          <video playsinline preload="auto" aria-hidden="true"></video>
+        </button>
+        <button class="mayor" data-state="listen">
+          <video playsinline preload="auto" aria-hidden="true" src="/mayor/brooklyn.mp4" poster="/mayor/brooklyn.webp"></video>
+        </button>
+        <button class="residentPlay" hidden></button>
+      </div>
+      <div role="status"></div>
+      <div class="captions"><q id="line"></q><q id="briefing" hidden></q></div>
+      <button id="compare">Compare with the original portrait</button>
+    </article>
+  </main>
+  <script type="module">
+    import { residentPortrait } from '../src/resident-art.js'
+    import { speakAtHearing } from './brooklyn-original.js'
+    import { residents } from '../src/residents.js'
+    import { localHearings } from '../src/local-hearings.js'
+    import { briefings } from '../src/mayor.js'
+    import { icon } from '../src/icons.js'
+
+    const find = selector => document.querySelector(selector)
+    const original = find('.residentPlay'), flash = find('.flash'), mayor = find('.mayor')
+    const video = find('.flash video'), briefing = find('.mayor video')
+    const status = find('[role=status]')
+    const cast = { marisol: 'shifts', warren: 'yard' }
+    const controls = name => `<span class="bar"></span><span class="control">
+      ${icon('Play', 18)}${icon('Pause', 18)}${icon('RotateCcw', 18)}${name}</span>`
+    find('#launch').remove()
+    flash.insertAdjacentHTML('beforeend', controls('<span class="speaker"></span>'))
+    mayor.insertAdjacentHTML('beforeend', controls('Mayor Evelyn Brooks'))
+    find('#briefing').textContent = briefings.brooklyn
+    function progress(media, button) {
+      const bar = button.querySelector('.bar')
+      media.ontimeupdate = () => {
+        bar.style.transform = 'scaleX(' + (media.currentTime / media.duration || 0) + ')'
+      }
+    }
+
+    // Use the actual game player, initially silent until a portrait is pressed.
+    let stop, audio
+    function show() {
+      stop?.()
+      reset(briefing)
+      captions(false)
+      const hash = location.hash.slice(1)
+      const id = Object.hasOwn(cast, hash) ? hash : 'marisol'
+      const other = id === 'marisol' ? 'warren' : 'marisol'
+      const change = find('nav button')
+      change.innerHTML = residents['brooklyn/' + cast[other]].name + icon('ArrowRight', 19)
+      change.onclick = () => {
+        history.replaceState(null, '', '#' + other)
+        show()
+      }
+      const key = 'brooklyn/' + cast[id]
+      const { name, role } = residents[key]
+      find('.resident').dataset.speaker = key
+      find('.residentName').textContent = name
+      find('nav small').textContent = role
+      find('#line').textContent = localHearings.brooklyn.requests[cast[id]].quote
+      find('.flash .speaker').textContent = name
+      original.innerHTML = residentPortrait(key) + controls('Original portrait')
+      find('.residentPortrait').setAttribute('viewBox', '15 0 150 200')
+      stop = speakAtHearing(find('main'), { residentVoice: false, volume: 100, setResidentVoice() {} })
+      audio = find('audio')
+      progress(audio, original)
+      audio.onerror = () => status.textContent = 'The in-game voice could not load.'
+      const prefix = './Brooklyn-' + name.split(' ')[0]
+      video.poster = prefix + '-Portrait.png'
+      video.src = prefix + '-Flash.mp4'
+      status.textContent = ''
+      flash.disabled = false
+      flash.querySelector('.bar').style.transform = 'scaleX(0)'
+      update(video)
+    }
+    function captions(isMayor) {
+      find('#line').hidden = isMayor
+      find('#briefing').hidden = !isMayor
+    }
+    function update(media) {
+      const button = media.parentElement
+      button.dataset.state = media.ended ? 'replay' : media.paused ? 'listen' : 'pause'
+      const action = media.ended ? 'Replay' : media.paused ? 'Play' : 'Pause'
+      button.setAttribute('aria-label', action + ' ' + button.querySelector('.control').textContent.trim())
+    }
+    function reset(media) {
+      media.pause()
+      if (media.readyState && media.currentTime) media.currentTime = 0
+      update(media)
+    }
+    function stopOriginal() {
+      if (audio.hasAttribute('src')) {
+        if (!find('.residentMute').classList.contains('silent')) find('.residentMute').click()
+        if (audio.readyState) audio.currentTime = 0
+      }
+    }
+    for (const media of [video, briefing]) {
+      const button = media.parentElement
+      progress(media, button)
+      media.onplay = media.onpause = media.onended = () => update(media)
+      media.onerror = () => {
+        status.textContent = 'The video for ' + button.querySelector('.control').textContent.trim() + ' is unavailable.'
+        button.disabled = true
+      }
+      button.onclick = async () => {
+        if (!media.paused) return media.pause()
+        stopOriginal()
+        reset(media === video ? briefing : video)
+        captions(media === briefing)
+        try { await media.play() } catch (error) {
+          if (error.name !== 'AbortError') status.textContent = 'The video could not play.'
+        }
+      }
+    }
+    original.onclick = () => { reset(video); captions(false) }
+    find('#compare').onclick = event => {
+      stopOriginal()
+      reset(briefing)
+      captions(false)
+      mayor.hidden = !mayor.hidden
+      original.hidden = !mayor.hidden
+      event.currentTarget.textContent = mayor.hidden ? 'Compare with Mayor Brooks' : 'Compare with the original in-game portrait'
+    }
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { video.pause(); briefing.pause() } })
+    window.addEventListener('hashchange', show)
+    show()
+  </script>
+</body>
+</html>

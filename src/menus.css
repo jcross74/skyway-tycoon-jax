@@ -1,0 +1,450 @@
+.atTitle #hud,
+.atTitle #markers {
+  visibility: hidden;
+}
+#titleScreen {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  background: #a0d5df url(/intro-river.webp) 62% 50% / cover no-repeat;
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+  touch-action: pan-y;
+  color: var(--cream);
+}
+.introRide {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 66% 50%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.7s ease;
+}
+.introRide.playing {
+  opacity: 1;
+}
+
+/* Leave the bridge, train and skyline in one uninterrupted frame. */
+#titleScreen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 47% 70% at 5% 72%, #0017228c, transparent),
+    linear-gradient(90deg, #021d2b9c, #051f2d52 29%, transparent 54%),
+    linear-gradient(0deg, #031a28a6, transparent 30%);
+}
+#rideControl {
+  position: absolute;
+  z-index: 2;
+  bottom: max(3.5%, env(safe-area-inset-bottom));
+  right: 4%;
+  padding: 10px 8px;
+  gap: 11px;
+  color: white;
+  text-shadow: 0 1px 4px #041a26;
+  font:
+    750 16px 'Nunito Sans Variable',
+    sans-serif;
+}
+#rideControl:hover,
+#rideControl:focus-visible {
+  color: #ffe38d;
+}
+.titleBoard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 4vh 0 8vh;
+  margin-left: 7.5vw;
+  width: min(36vw, 65vh, 785px);
+  gap: 0;
+  z-index: 1;
+}
+.titleBoard h1 {
+  width: 100%;
+  line-height: 0;
+  margin: 0 0 clamp(26px, 5dvh, 96px) -2vw;
+}
+.titleBoard h1 img {
+  width: 100%;
+}
+.cityName,
+.office {
+  font: 700 17px/1.3 var(--sign);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  color: var(--aqua);
+}
+.menuList {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  width: 100%;
+  position: relative;
+  align-items: flex-start;
+}
+.menuItem {
+  position: relative;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 0 22px 0 32px;
+  color: #fff9e7;
+  min-height: clamp(52px, 7dvh, 85px);
+  font:
+    750 clamp(25px, 2.25vw, 41px) / 1.15 'Nunito Sans Variable',
+    sans-serif;
+  letter-spacing: -0.03em;
+  text-shadow: 0 2px 6px #081d2a99;
+  transition: color 0.16s;
+}
+.menuItem span {
+  transition: transform 0.18s ease;
+}
+.menuItem small {
+  display: block;
+  font:
+    700 clamp(13px, 1.05vw, 21px) / 1.4 'Nunito Sans Variable',
+    sans-serif;
+  color: #fff9e7;
+  letter-spacing: 0;
+}
+.menuItem:focus {
+  outline: none;
+}
+.menuItem::before {
+  content: '';
+  position: absolute;
+  left: -2px;
+  width: 19px;
+  height: 19px;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  background: currentColor;
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+.menuItem:focus,
+.menuList:not(:focus-within) .featured {
+  color: #ffca54;
+}
+.menuItem:focus::before,
+.menuList:not(:focus-within) .featured::before {
+  opacity: 1;
+}
+.menuItem:focus span {
+  transform: translateX(4px);
+}
+.titleBoard > small {
+  margin-top: 24px;
+}
+@media (forced-colors: active) {
+  .menuItem:focus-visible {
+    outline: 2px solid Highlight;
+  }
+}
+dialog.card {
+  width: min(435px, 93%);
+  max-height: 92dvh;
+  overflow: hidden;
+  max-width: none;
+  color: var(--ink);
+}
+body.pointerInput #dialog button:focus-visible {
+  outline: none;
+}
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+dialog .body {
+  padding: 6px 24px 24px;
+  gap: 14px;
+}
+dialog .paneltitle {
+  padding: 14px 15px 12px 24px;
+  border-top: 0;
+}
+dialog .paneltitle h2 {
+  font-size: 32px;
+}
+dialog::backdrop {
+  background: #071c2db0;
+  backdrop-filter: blur(3px);
+}
+#dialog:has(> .mayorPortrait) {
+  width: min(842px, 94vw);
+  display: grid;
+  grid-template-columns: 41% 1fr;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+.mayorPortrait {
+  position: relative;
+  min-height: 0;
+}
+.mayorPortrait img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+dialog .brief {
+  padding: clamp(24px, 2.6vw, 40px);
+  gap: 15px;
+  overflow: visible;
+}
+.office {
+  color: var(--teal);
+  font: 700 17px/1.2 var(--sign);
+  letter-spacing: 0.11em;
+}
+.brief h2 {
+  margin-top: -12px;
+  font-size: clamp(38px, 3.5vw, 52px);
+  flex: 0;
+  white-space: nowrap;
+}
+.brief p,
+.brief .assignment {
+  font:
+    600 16px/1.4 'Nunito Sans Variable',
+    sans-serif;
+  color: #233e49;
+}
+.brief strong {
+  font-weight: 850;
+}
+.brief .assignment {
+  display: grid;
+  gap: 3px;
+  padding-left: 14px;
+  border-left: 4px solid #f5ad27;
+}
+.assignment strong {
+  color: var(--teal);
+  font: 700 23px/1.1 var(--sign);
+}
+.brief .primary {
+  justify-content: space-between;
+  padding: 14px 19px;
+  font-size: 16px;
+}
+.brief .textAction {
+  margin-top: -9px;
+  align-self: center;
+}
+.preferences {
+  gap: 9px;
+}
+.preferences .toggle {
+  min-height: 36px;
+}
+.preferences h3,
+.guide h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #00716e;
+}
+.preferences h3::after,
+.guide h3::after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: #c4d5d5;
+}
+.preferences label {
+  min-height: 32px;
+}
+.preferences output {
+  min-width: 41px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#volume {
+  width: 48%;
+  accent-color: var(--teal);
+  margin-left: auto;
+}
+.toggle span {
+  background: #728a93;
+}
+.toggle[aria-checked='true'] span {
+  background: var(--teal);
+}
+.shortcuts {
+  display: grid;
+  gap: 5px;
+}
+.shortcuts strong {
+  min-width: 50px;
+  text-align: right;
+  font: 700 17px var(--sign);
+  color: var(--teal);
+}
+dialog .end {
+  padding: 32px;
+}
+.end h2 {
+  font-size: 34px;
+}
+.end > svg {
+  width: 45px;
+  height: 45px;
+  align-self: center;
+  color: #08747e;
+}
+
+@media (max-aspect-ratio: 11/10) {
+  #titleScreen {
+    background-image: url(/intro.webp);
+    background-position: 70% 50%;
+  }
+  #titleScreen::after {
+    background: linear-gradient(0deg, #031c2bf5 0, #032034a8 29%, transparent 57%),
+      linear-gradient(180deg, #031523cd, transparent 14%);
+  }
+  .introRide {
+    object-position: 89% 50%;
+  }
+  #rideControl {
+    top: max(12px, env(safe-area-inset-top));
+    right: 15px;
+    bottom: auto;
+    font-size: 14px;
+  }
+  .titleBoard {
+    width: 100%;
+    margin: 0;
+    justify-content: space-between;
+    align-items: center;
+    overflow: auto;
+    padding: 7dvh 0 6.5dvh;
+  }
+  .titleBoard h1 {
+    width: min(77vw, 39dvh);
+    margin: 0;
+  }
+  .titleBoard .menuList {
+    width: min(78vw, 340px);
+  }
+  .titleBoard .menuItem {
+    min-height: clamp(44px, 6.5dvh, 72px);
+    font-size: clamp(21px, 2.75dvh, 35px);
+  }
+  .titleBoard .menuItem small {
+    font-size: 13px;
+    margin-top: 1px;
+  }
+}
+@media (max-width: 690px), (max-height: 600px) {
+  #dialog:has(> .mayorPortrait) {
+    grid-template-columns: 37% 1fr;
+  }
+  dialog .brief {
+    padding: 20px;
+    gap: 12px;
+  }
+  .brief h2 {
+    margin-top: -6px;
+    font-size: 34px;
+  }
+  .brief p,
+  .brief .assignment {
+    font-size: 14px;
+  }
+  .brief .primary {
+    font-size: 15px;
+    padding: 11px 13px;
+  }
+  .assignment strong {
+    font-size: 19px;
+  }
+  dialog .body:not(.brief, .menuBody) {
+    padding: 6px 18px 18px;
+    gap: 10px;
+  }
+}
+@media (max-width: 590px) {
+  #dialog:has(> .mayorPortrait) {
+    width: 92vw;
+    display: block;
+    max-height: 94dvh;
+  }
+  .mayorPortrait {
+    height: clamp(112px, 23vh, 230px);
+    overflow: hidden;
+    background: #0c323b;
+  }
+  .office {
+    font-size: 15px;
+  }
+}
+@media (max-height: 645px) and (min-aspect-ratio: 11/10) {
+  .titleBoard {
+    padding-block: 10px;
+  }
+  .titleBoard h1 {
+    margin: 0 0 14px;
+    width: min(100%, 52vh);
+  }
+  .titleBoard .menuItem {
+    font-size: 21px;
+    min-height: clamp(40px, 10vh, 58px);
+  }
+  .menuItem small {
+    font-size: 11px;
+    margin-top: 2px;
+  }
+  .menuItem::before {
+    width: 14px;
+    height: 14px;
+  }
+  .cityName {
+    font-size: 13px;
+    gap: 7px;
+  }
+  .cityName::before {
+    width: 24px;
+    height: 21px;
+  }
+  #rideControl {
+    right: 14px;
+    bottom: 16px;
+    font-size: 15px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.still) .titleBoard h1,
+  body:not(.still) .titleBoard nav {
+    animation: enterSign 0.36s ease-out both;
+  }
+  body:not(.still) .titleBoard nav {
+    animation-delay: 0.08s;
+  }
+  body:not(.still) dialog[open] {
+    animation: enterSign 0.16s ease-out both;
+  }
+  @keyframes enterSign {
+    from {
+      opacity: 0;
+      transform: translateX(-10px);
+    }
+  }
+}
+.still * {
+  transition: none !important;
+}
+.still .menuItem span {
+  transform: none;
+}

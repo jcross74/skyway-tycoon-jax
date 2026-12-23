@@ -1,0 +1,77 @@
+import { chromium } from 'playwright'
+import assert from 'node:assert/strict'
+
+const browser = await chromium.launch({channel:'chrome', headless:true})
+try {
+  for (const [width,height] of [[1400,860],[390,844]]) {
+    const page=await browser.newPage({viewport:{width,height}, hasTouch:true})
+    const issues=[]
+    page.setDefaultTimeout(5000)
+    page.on('pageerror',error=>issues.push(error.message))
+    page.on('console',m=>{if(m.type()==='error')issues.push(m.text())})
+    const url = new URL(process.env.GAME_URL || 'http://127.0.0.1:4173/?compat')
+    url.hash ||= 'ride'
+    await page.goto(url.href)
+    const click=key=>page.locator('[data-action="'+key+'"]:visible').first().tap()
+    const panel=()=>page.locator('#panel').innerText()
+    const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('skyway.city.v1')))
+    await click('speed:0')
+    await click('network')
+    if(width<720)await click('stations')
+    await click('stadium')
+    await click('waterfront')
+    assert.match(await panel(),/One Tower Court/)
+    assert.match(await panel(),/Four Seasons/)
+    await click('dest:eastbay')
+    await page.selectOption('#from','central')
+    await click('tunnel')
+    await click('confirm')
+    assert.equal((await state()).edges.at(-1).type,'tunnel')
+    assert.equal((await state()).stops.at(-1).id,'eastbay')
+    await page.selectOption('#to','stadium')
+    await click('elevated')
+    await click('confirm')
+    assert.ok((await state()).stadiumGrant)
+    await click('stations')
+    await click('stop:eastbay')
+    assert.ok(Number((await page.innerText('#riders')).replaceAll(',', '')) < 7_500)
+    await click('upgrade')
+    const visit = page.locator('#dialog[open][data-kind=visit]')
+    assert.match(await visit.innerText(), /7,500/)
+    assert.ok(Number((await page.innerText('#riders')).replaceAll(',', '')) >= 7_500)
+    await visit.locator('[data-action=dismiss]').tap()
+    assert.match(await panel(), /East Bay Street/)
+    assert.ok((await state()).stops.find(p=>p.id==='eastbay').upgraded)
+    await click('lines')
+    assert.match(await panel(),/East Bay Street/)
+    await click('close')
+    await click('settings')
+    await click('sound')
+    await click('reduce')
+    await click('low')
+    await click('dismiss')
+    await click('layers')
+    await click('demand')
+    await click('layers')
+    await click('home')
+    await click('build')
+    await page.selectOption('#from','lavilla')
+    await click('bend')
+    // The origin picker frames LaVilla at the same zoom on both screens.
+    // Tap the open stretch of Water Street west of the Riverside turn.
+    const start=await page.locator('#markers [data-stop="lavilla"] i').boundingBox()
+    const x=Math.round(start.x+start.width/2)+88
+    const y=Math.round(start.y+start.height/2)-2
+    assert.equal(await page.evaluate(([x,y])=>document.elementFromPoint(x,y)?.id,[x,y]),'ink')
+    await page.touchscreen.tap(x,y)
+    assert.equal(await page.locator('#markers [data-bend]').count(),1)
+    await page.selectOption('#to','brooklyn')
+    await click('confirm')
+    assert.equal((await state()).edges.at(-1).via.length,1)
+    assert.deepEqual(issues,[])
+    console.log('Riverfront, event grant, station upgrade, settings, track bends and touch controls passed',width,height)
+    await page.close()
+  }
+}finally{
+  await browser.close()
+}

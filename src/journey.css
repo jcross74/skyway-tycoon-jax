@@ -1,0 +1,352 @@
+/* A short location credit in the lower corner of the moving scene. */
+#arrival {
+  position: absolute;
+  left: clamp(28px, 5vw, 104px);
+  bottom: calc(var(--dock-bottom) + var(--tray) + 41px);
+  pointer-events: none;
+  isolation: isolate;
+  color: var(--paper);
+  text-shadow: 0 2px 3px #00172585;
+  max-width: min(72vw, 700px);
+}
+#arrival::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -55% -55% -95% -80%;
+  background: radial-gradient(ellipse, #031e34ed 3%, #06253eb8 35%, transparent 70%);
+}
+#arrival span {
+  color: #ffd16d;
+  font: 700 16px/1 var(--sign);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+}
+#arrival span::after {
+  content: '';
+  width: 60px;
+  border-top: 3px double;
+}
+#arrival strong {
+  display: block;
+  margin: 3px 0 9px -3px;
+  font: 400 clamp(48px, 5.3vw, 94px)/1.06 var(--brush);
+}
+#arrival small {
+  display: block;
+  font-size: clamp(14px, 1.12vw, 19px);
+  font-weight: 750;
+}
+#goal .level {
+  font: 700 15px var(--sign);
+  white-space: nowrap;
+  color: var(--brick);
+  margin-left: -5px;
+}
+.transitPass {
+  margin: 0 0 14px;
+}
+.transitPass summary {
+  display: block;
+  background: var(--stock), var(--ink);
+  color: var(--paper);
+  position: relative;
+  list-style: none;
+  padding: 10px 16px 12px;
+  cursor: pointer;
+  border-bottom: 4px solid var(--gold);
+  mask: radial-gradient(circle at 0 44%, transparent 6px, black 6.7px) left/51% no-repeat,
+    radial-gradient(circle at 100% 44%, transparent 6px, black 6.7px) right/51% no-repeat;
+}
+.transitPass summary::-webkit-details-marker {
+  display: none;
+}
+.transitPass summary:hover {
+  background-color: #13425c;
+}
+.transitPass summary:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: -4px;
+}
+.transitPass summary > svg {
+  position: absolute;
+  right: 14px;
+  top: 37px;
+}
+.transitPass[open] summary > svg {
+  transform: rotate(180deg);
+}
+.passHead {
+  color: #ffd077;
+  font: 700 14px var(--sign);
+  letter-spacing: .13em;
+  text-transform: uppercase;
+  display: flex;
+  justify-content: space-between;
+}
+.transitPass strong {
+  font: 400 30px/1.1 var(--brush);
+  color: inherit;
+}
+.punches {
+  display: flex;
+  max-width: 310px;
+  margin: 10px 0 5px;
+  justify-content: space-between;
+}
+.punches i {
+  width: 16px;
+  height: 16px;
+  border: 1px dashed #e6e1bbab;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.punches i.punched {
+  background: var(--gold);
+  color: var(--ink);
+  border: none;
+}
+.punches svg {
+  stroke-width: 3;
+}
+.passCount {
+  font-size: 13px;
+}
+.transitPass ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.transitPass li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 3px;
+  border-bottom: 1px dashed var(--rule);
+}
+.transitPass li div {
+  flex: 1;
+}
+.transitPass li b {
+  display: block;
+  font: 700 18px/1.2 var(--sign);
+}
+.transitPass li span {
+  font-size: 13px;
+  line-height: 1.28;
+  display: block;
+}
+.transitPass li i, #stampNotice i {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px dashed #837d64;
+  border-radius: 50%;
+}
+.transitPass .earned {
+  color: var(--teal);
+}
+.transitPass .earned i, #stampNotice i {
+  background: var(--gold);
+  color: var(--ink);
+  border: 3px double var(--ink);
+  transform: rotate(-10deg);
+}
+#stampNotice {
+  position: absolute;
+  top: calc(var(--header-height) + 16px);
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  background: var(--stock), var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  border-bottom: 4px solid var(--gold);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  white-space: nowrap;
+}
+#stampNotice i {
+  width: 42px;
+  height: 42px;
+}
+#stampNotice span {
+  font: 700 14px var(--sign);
+  letter-spacing: .08em;
+  color: var(--teal);
+  text-transform: uppercase;
+}
+#stampNotice strong {
+  display: block;
+  font: 700 24px/1.1 var(--sign);
+}
+#stampNotice > svg {
+  color: var(--teal);
+}
+body:has(#dialog[open]) #stampNotice {
+  display: none;
+}
+#panel .outcome .rideLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  font-weight: 800;
+  background: none;
+  color: var(--teal);
+  min-height: 36px;
+  margin-top: 4px;
+}
+#panel .outcome .rideLink:hover {
+  text-decoration: underline;
+}
+#cameraBar #platformName {
+  min-width: 0;
+}
+#cameraBar #stadiumAngle {
+  color: var(--gold);
+}
+@media (min-width: 1201px) and (max-width: 1365px) {
+  #cameraBar[data-stadium] button,
+  #cameraBar[data-stadium] #platformTraffic {
+    padding-inline: 7px;
+  }
+}
+@media (min-width: 1201px) and (max-width: 1279px) {
+  #cameraBar[data-stadium] button svg {
+    display: none;
+  }
+}
+@media (min-width: 721px) and (max-width: 1120px) {
+  #panel:not([hidden]) ~ #stampNotice {
+    left: 68%;
+  }
+}
+@media (max-width: 1200px) {
+  #arrival {
+    bottom: calc(var(--dock-bottom) + var(--tray) + 80px);
+  }
+}
+@media (max-width: 1150px) {
+  #goal .level {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  #arrival {
+    left: 6vw;
+    bottom: calc(var(--dock-bottom) + var(--tray) + 68px);
+    max-width: 78vw;
+  }
+  #arrival strong {
+    font-size: clamp(34px, 10.5vw, 56px);
+  }
+  #arrival span {
+    font-size: 13px;
+  }
+  #arrival small {
+    font-size: 13px;
+  }
+  #cameraBar #platformName span {
+    min-width: 0;
+  }
+}
+@media (max-width: 520px) {
+  #cameraBar[data-stadium='platform'] {
+    display: grid;
+    grid-template-columns: 1.35fr repeat(3, 1fr);
+    grid-auto-flow: column;
+  }
+  #cameraBar.platform[data-stadium] [data-action='ride'] {
+    display: flex;
+  }
+  #cameraBar[data-stadium] #platformName:not([hidden]) {
+    font-size: 13px;
+  }
+  /* Keep the entire station name and rider count tappable as one stop. */
+  #cameraBar[data-stadium='platform'] #platformName:not([hidden]) {
+    grid-area: 1 / 1;
+    padding-bottom: 14px;
+  }
+  #cameraBar[data-stadium='platform'] #platformTraffic {
+    grid-area: 1 / 1;
+    font-size: 12px;
+    border-left: 0;
+    padding: 14px 0 0;
+    pointer-events: none;
+  }
+  #cameraBar[data-stadium] #platformGame,
+  #cameraBar[data-stadium] button svg {
+    display: none;
+  }
+  #cameraBar:has(#platformName:not([hidden])) button {
+    padding: 0 6px;
+  }
+  #cameraBar:has(#platformName:not([hidden])) button svg {
+    display: none;
+  }
+}
+@media (max-height: 540px) {
+  #arrival strong {
+    font-size: 34px;
+    margin-bottom: 4px;
+  }
+  #arrival small {
+    display: none;
+  }
+}
+
+/* Landmark prints from the miniature, above the train and opposite the
+   camera controls. The caption stays on the paper outside the image. */
+#arrivalPrint {
+  position: absolute;
+  pointer-events: none;
+  top: calc(var(--header-height) + clamp(12px, 2vh, 24px));
+  left: clamp(12px, 2vw, 36px);
+  width: min(28vw, 40vh, 378px);
+  margin: 0;
+  padding: 6px;
+  color: var(--ink);
+  background: var(--stock), var(--paper);
+  box-shadow: 0 6px 18px #08212f45, 0 1px 3px #08212f35;
+}
+#arrivalPrint img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 9/5;
+}
+#arrivalPrint figcaption {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 4px 3px;
+  font: 700 clamp(16px, 1.4vw, 23px)/1.06 var(--sign);
+}
+#arrivalPrint small {
+  flex: none;
+  margin-left: auto;
+  color: var(--brick);
+  font-size: .79em;
+  white-space: nowrap;
+}
+#arrivalPrint small:empty { display: none }
+@media(max-width: 760px) {
+  #arrivalPrint {
+    width: min(56vw, 25vh);
+    padding: 4px;
+    left: 10px;
+  }
+  #arrivalPrint figcaption { padding: 5px 2px 2px; font-size: 15px }
+}
+@media(max-height: 520px) {
+  #arrivalPrint { width: 28vw; top: calc(var(--header-height) + 6px); }
+  #arrivalPrint figcaption { font-size: 14px; padding: 4px 2px 0 }
+}

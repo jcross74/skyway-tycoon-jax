@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 236 136" width="118" height="68">
+  <title>Jacksonville, Florida postmark</title>
+  <defs>
+    <!-- Narrow capitals cut on a common baseline so the stamp works without fonts. -->
+    <path id="A" d="M-4.7 6.4-1-6.4H1L4.7 6.4M-3 2.7H3"/>
+    <path id="C" d="M4.1-3.5Q3.3-6.7 0-6.7Q-4.3-6.7-4.3-2V2Q-4.3 6.7 0 6.7Q3.5 6.7 4.1 3"/>
+    <path id="D" d="M-4-6.4H-.7Q4.4-6.4 4.4-.8V.8Q4.4 6.4-.7 6.4H-4Z"/>
+    <path id="E" d="M3.7-6.4H-3.5V6.4H4M-3.5-.3H2"/>
+    <path id="F" d="M3.9-6.4H-3.1V6.4M-3.1-.3H2.4"/>
+    <path id="I" d="M0-6.4V6.4"/>
+    <path id="J" d="M-1.2-6.4H3.1V3Q3.1 6.7-.3 6.7Q-3.8 6.7-3.8 3.2"/>
+    <path id="K" d="M-4-6.4V6.4M-3.5 1.8 3.7-6.4M-.6-1.1 4.3 6.4"/>
+    <path id="L" d="M-3.5-6.4V6.4H4"/>
+    <path id="N" d="M-4 6.4V-6.4H-3.6L3.6 6.4H4V-6.4"/>
+    <path id="O" d="M4.3-2Q4.3-6.7 0-6.7T-4.3-2V2Q-4.3 6.7 0 6.7T4.3 2Z"/>
+    <path id="R" d="M-4 6.4V-6.4H.4Q4.1-6.4 4.1-3T.4.5H-4M.6.5 4.4 6.4"/>
+    <path id="S" d="M3.6-4Q2.7-6.7-.5-6.7Q-4-6.7-4-3.5C-4 .7 4-.8 4 3.5Q4 6.7.1 6.7Q-3.3 6.7-4.2 3.6"/>
+    <path id="V" d="M-4.7-6.4-1 6.4H1L4.7-6.4"/>
+  </defs>
+  <g fill="#175568" stroke="#175568">
+    <path fill="none" stroke-width="3.2" d="M4 43q12 9 24 0t24 0t24 0t25 0M3 56q12 9 24 0t24 0t24 0t24 0M4 69q12 9 24 0t24 0t24 0t24 0M3 82q12 9 24 0t24 0t24 0t24 0M4 95q12 9 24 0t24 0t24 0t25 0"/>
+    <g transform="translate(167 68) rotate(-7)">
+      <g fill="none">
+        <circle r="63.4" stroke-width="3.6" stroke-dasharray="36 1.2 118 1.8 65 1.6 85 2.4 99 0"/>
+        <circle r="40" stroke-width="2.1"/>
+        <g stroke-width="2.95" stroke-linejoin="round" stroke-linecap="square">
+          <use href="#J" transform="rotate(-81) translate(0 -51.5)"/>
+          <use href="#A" transform="rotate(-66.5) translate(0 -51.5)"/>
+          <use href="#C" transform="rotate(-50.5) translate(0 -51.5)"/>
+          <use href="#K" transform="rotate(-35) translate(0 -51.5)"/>
+          <use href="#S" transform="rotate(-20) translate(0 -51.5)"/>
+          <use href="#O" transform="rotate(-5) translate(0 -51.5)"/>
+          <use href="#N" transform="rotate(10) translate(0 -51.5)"/>
+          <use href="#V" transform="rotate(25) translate(0 -51.5)"/>
+          <use href="#I" transform="rotate(36.5) translate(0 -51.5)"/>
+          <use href="#L" transform="rotate(48) translate(0 -51.5)"/>
+          <use href="#L" transform="rotate(64.5) translate(0 -51.5)"/>
+          <use href="#E" transform="rotate(81) translate(0 -51.5)"/>
+          <use href="#F" transform="rotate(46.5) translate(0 51.5)"/>
+          <use href="#L" transform="rotate(29.5) translate(0 51.5)"/>
+          <use href="#O" transform="rotate(12.5) translate(0 51.5)"/>
+          <use href="#R" transform="rotate(-3.5) translate(0 51.5)"/>
+          <use href="#I" transform="rotate(-16.5) translate(0 51.5)"/>
+          <use href="#D" transform="rotate(-29.5) translate(0 51.5)"/>
+          <use href="#A" transform="rotate(-46.5) translate(0 51.5)"/>
+        </g>
+      </g>
+      <g stroke="none">
+        <path id="star" d="m0-6 1.6 4 4.5.1L2.4 1l1.3 4.5L0 2.8l-3.7 2.7L-2.4 1l-3.7-2.9 4.5-.1Z" transform="translate(-48 17)"/>
+        <use href="#star" x="96"/>
+        <!-- Palmetto and river at sunup -->
+        <path d="M1 7A12 12 0 0 1 25 7ZM-31 19Q-21 9-5 19L0 21H-29ZM-24 16Q-22-4-13-15Q-20-2-18 16Z"/>
+        <path d="M-14-14Q-18-27-3-31Q-9-27-10-23L-8-24-14-14Q-6-28 8-20L-1-20 1-18-7-18-5-17ZM-13-14Q-25-26-33-11L-25-15-27-12-20-15-21-13ZM-14-15Q-28-17-30 2L-24-6-25-2-20-10-20-7ZM-15-15Q-12-33-23-28L-20-25-22-25-18-21-19-21ZM-14-15Q1-18 1-3L-5-10-4-6-10-12-9-9ZM-14-15Q-6-13-9 4L-12-4-13 0Z"/>
+        <path d="M-35 9H36L35 12H-35ZM-3 14H21L16 17H-6ZM25 14H33L31 17H23ZM2 20H28L25 23H6ZM-21 25H11L6 28H-17ZM-10 31H12L8 34H-6Z"/>
+        <path d="M8-24Q14-25 17-21Q19-25 25-24Q19-22 17-17Q14-22 8-24Z"/>
+      </g>
+    </g>
+  </g>
+</svg>

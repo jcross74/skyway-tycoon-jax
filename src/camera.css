@@ -1,0 +1,172 @@
+#cameraBar {
+  position: absolute;
+  top: calc(var(--header-height) + 14px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  overflow: hidden;
+  align-items: stretch;
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+  background: var(--navy);
+  color: #fff;
+  pointer-events: auto;
+  white-space: nowrap;
+  font-size: 15px;
+}
+#cameraBar button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 15px;
+  height: 40px;
+  font-weight: 650;
+}
+#cameraBar button + button,
+.roadTraffic + button,
+#platformTraffic + button,
+#platformTraffic {
+  border-left: 1px solid #ffffff40;
+}
+#cameraBar button:hover {
+  background-color: #224964;
+}
+#cameraBar [data-action='depart'] {
+  background: var(--gold);
+  color: var(--navy);
+}
+#cameraBar [data-action='depart']:hover {
+  background: #ffde7b;
+}
+#platformName span {
+  max-width: 25vw;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#cameraBar.platform {
+  width: max-content;
+  max-width: calc(100% - 12px);
+}
+#cameraBar.platform #platformName {
+  min-width: 0;
+}
+#cameraBar.platform #platformName span {
+  max-width: 48vw;
+}
+#platformTraffic,
+.roadTraffic {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 0 15px;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+#bayCounts,
+#bridgeCounts,
+#platformGame,
+#platformFlow {
+  color: var(--gold);
+  font-size: 12px;
+}
+@media (max-width: 720px) {
+  #cameraBar {
+    font-size: 13px;
+    top: calc(var(--header-height) + 8px);
+  }
+  #cameraBar button {
+    gap: 5px;
+    padding: 0 9px;
+    height: 37px;
+  }
+  #cameraBar svg {
+    width: 16px;
+  }
+  #platformTraffic,
+  .roadTraffic {
+    padding: 0 8px;
+  }
+}
+
+@media (max-width: 520px) {
+  #cameraBar {
+    max-width: calc(100% - 12px);
+  }
+  #cameraBar button {
+    padding: 0 7px;
+    gap: 4px;
+  }
+  #cameraBar button[data-action='ride'] svg,
+  .roadTraffic:not([hidden]) ~ button svg,
+  #cameraBar button[data-action='network'] svg,
+  #cameraBar.platform button[data-action='ride'] {
+    display: none;
+  }
+}
+@media (max-width: 375px) {
+  #cameraBar button svg {
+    display: none;
+  }
+  .roadTraffic {
+    padding: 0 5px;
+  }
+  #bayCounts,
+  #bridgeCounts {
+    font-size: 11px;
+  }
+  .roadTraffic:not([hidden]) ~ button {
+    padding: 0 5px;
+    font-size: 12px;
+  }
+}
+
+#sightNav {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  border-right: 1px solid #ffffff40;
+}
+#cameraBar #sightNav .step {
+  padding: 0 9px;
+  min-width: 35px;
+}
+#cameraBar #sightNav svg {
+  display: block;
+  width: 18px;
+}
+#sight {
+  font: inherit;
+  font-weight: 650;
+  background: var(--navy);
+  color: white;
+  border: 0;
+  width: auto;
+  max-width: calc(100vw - 235px);
+  text-overflow: ellipsis;
+  padding: 6px 0;
+  text-align: center;
+}
+@media (max-width: 720px) {
+  #sight {
+    max-width: calc(100vw - 168px);
+  }
+  #cameraBar [data-action='landmark'] svg {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  #cameraBar [data-action='landmark']:not([hidden]) ~ button,
+  #cameraBar [data-action='landmark'] {
+    padding: 0 5px;
+    font-size: 12px;
+    gap: 1px;
+  }
+}
+.date {
+  text-align: left;
+}
+.date:hover #date,
+.date[aria-pressed='true'] #date {
+  color: var(--gold);
+}
