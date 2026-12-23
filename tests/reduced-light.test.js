@@ -1,0 +1,150 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import { nearbySupports, reducedLight, shadowBudget } from '../src/reduced-light.js'
+import { addRoadMesh } from '../src/road-mesh.js'
+import { roadWidths } from '../src/road-widths.js'
+import { platformPaint } from '../src/vehicleLights.js'
+
+function fixture() {
+  const scene = new T.Scene()
+  scene.userData.windowLight = { value: 0 }
+  const sun = new T.DirectionalLight()
+  sun.shadow.mapSize.setScalar(4096)
+  const surface = new T.Mesh(new T.PlaneGeometry(), new T.MeshLambertMaterial())
+  const roads = addRoadMesh(
+    scene,
+    [
+      [
+        'secondary',
+        0,
+        [
+          [0, 0],
+          [100, 0],
+        ],
+      ],
+    ],
+    roadWidths,
+  )
+  const w = {
+    low: true,
+    scene,
+    sun,
+    sky: new T.HemisphereLight(),
+    surface,
+    clock: 0,
+    scale: 15,
+    kismetMinutes: 720,
+    deck: new T.Group(),
+    stations: new Map(),
+    renderer: { shadowMap: { autoUpdate: false } },
+    apply() {
+      this.shadowAt = { x: 0, z: 0, r: 165 }
+    },
+  }
+  w.apply()
+  const platform = new T.Mesh(new T.BoxGeometry(), platformPaint(w))
+  w.stations.set('central', new T.Group().add(platform))
+  const view = reducedLight(w)
+  view.prepare()
+  return { w, view, platform, road: roads.children[0], camera: new T.OrthographicCamera() }
+}
+
+test('reduced streets and platforms share one tile and restore their base materials before HD', () => {
+  const { w, view, platform, road, camera } = fixture()
+  const base = [road.material, platform.material, w.surface.material]
+  view.update(camera)
+  function shader(mesh) {
+    const output = { ...T.ShaderLib.lambert, uniforms: {} }
+    mesh.material.onBeforeCompile(output)
+    return output
+  }
+  const street = shader(road),
+    deck = shader(platform),
+    land = shader(w.surface)
+  assert.equal(street.uniforms.cityGrain.value, deck.uniforms.tStone.value)
+  assert.equal(land.uniforms.cityGrain.value, deck.uniforms.tStone.value)
+  assert.match(street.fragmentShader, /paintStreet\(\)/)
+  assert.match(deck.fragmentShader, /totalEmissiveRadiance/)
+  assert.equal(w.sun.shadow.mapSize.width, 1024)
+  const reset = () => [road, platform, w.surface].forEach((m, i) => assert.equal(m.material, base[i]))
+  w.scale = 0.5
+  view.update(camera)
+  reset()
+  assert.equal(w.renderer.shadowMap.enabled, false)
+  w.scale = 10
+  view.update(camera)
+  w.low = false
+  view.prepare()
+  reset()
+  assert.equal(w.renderer.shadowMap.enabled, true)
+  assert.equal(w.sun.shadow.mapSize.width, 4096)
+  assert.equal(w.sun.shadow.intensity, 1)
+})
+
+test('static shadows only refresh for changed light or map coverage and turn off at night', () => {
+  const { w, view, camera } = fixture()
+  view.update(camera)
+  w.renderer.shadowMap.needsUpdate = false
+  w.clock++
+  view.update(camera)
+  assert.equal(w.renderer.shadowMap.needsUpdate, false)
+  w.kismetMinutes += 60
+  view.update(camera)
+  assert.equal(w.renderer.shadowMap.needsUpdate, true)
+  w.renderer.shadowMap.needsUpdate = false
+  w.apply()
+  view.update(camera)
+  assert.equal(w.renderer.shadowMap.needsUpdate, true)
+  w.night = 1
+  view.update(camera)
+  assert.equal(w.sun.castShadow, false)
+  w.night = 0
+  view.update(camera)
+  assert.equal(w.sun.castShadow, true)
+})
+
+test('slow frames shed the shadow pass without dropping the street texture or reacting to pauses', () => {
+  const check = shadowBudget()
+  for (let i = 0; i < 200; i++) assert.ok(check(i * 50, 0))
+  for (let i = 0; i < 200; i++) assert.ok(check(10000 + i * 16.67 + (i % 50 === 0 ? 9 : 0), i))
+  const { w, view, camera, road } = fixture()
+  view.update(camera)
+  const textured = road.material
+  for (let i = 0; i < 80; i++) {
+    w.clock += 0.033
+    view.frame(i * 33)
+    view.update(camera)
+  }
+  assert.equal(w.renderer.shadowMap.enabled, false)
+  assert.equal(road.material, textured)
+  w.scale = 1
+  view.update(camera)
+  w.scale = 10
+  view.update(camera)
+  assert.equal(w.renderer.shadowMap.enabled, true)
+})
+
+test('a moving local view retains nearby piers and restores the entire network on rebuild and zoom out', () => {
+  const mesh = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshLambertMaterial(), 100)
+  for (let i = 0; i < 100; i++) mesh.setMatrixAt(i, new T.Matrix4().makeTranslation(i * 100, 0, 0))
+  const original = mesh.instanceMatrix.array.slice()
+  const filter = nearbySupports()
+  const anchor = { x: 0, z: 0, r: 165 }
+  filter(mesh, anchor)
+  assert.equal(mesh.count, 5)
+  const version = mesh.instanceMatrix.version
+  filter(mesh, anchor)
+  assert.equal(mesh.instanceMatrix.version, version)
+  filter(mesh, { ...anchor, x: 9900 })
+  assert.equal(mesh.count, 5)
+  assert.equal(mesh.instanceMatrix.array[12], 9500)
+  const replacement = new T.InstancedMesh(mesh.geometry, mesh.material, 100)
+  replacement.instanceMatrix.array.set(original)
+  filter(replacement, anchor)
+  assert.equal(mesh.count, 100)
+  assert.deepEqual(mesh.instanceMatrix.array, original)
+  assert.equal(replacement.count, 5)
+  filter(null)
+  assert.deepEqual(replacement.instanceMatrix.array, original)
+})

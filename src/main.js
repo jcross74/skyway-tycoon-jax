@@ -1503,6 +1503,7 @@ async function start() {
       requestAnimationFrame(frame)
       return
     }
+    if (w.low) w.detail?.frame(now)
     if (replay) {
       const running = replay.update(dt)
       updateRide(now, running ? 1 : 0)

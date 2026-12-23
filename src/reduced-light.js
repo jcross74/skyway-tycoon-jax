@@ -176,8 +176,10 @@ export function reducedLight(w) {
     w.apply()
   }
   return {
+    frame(now) {
+      if (budget && allowShadows && sun.castShadow) allowShadows = budget(now, w.clock)
+    },
     prepare() {
-      if (budget && w.low) allowShadows = budget(performance.now(), w.clock)
       if (reduced === w.low) return
       reduced = w.low
       const size = reduced ? 1024 : defaults.size

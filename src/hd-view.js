@@ -80,6 +80,7 @@ export function detailView(w, geo) {
       })
   }
   return {
+    frame: compact.frame,
     async preload(ride = false) {
       compact.prepare()
       if (!wantsDetail(w)) {

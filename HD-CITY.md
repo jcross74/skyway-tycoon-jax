@@ -4,6 +4,10 @@ Open `#traffic` to follow a car, `#perspective` to follow a Skyway train, or `#b
 
 The game loads the close-up modules on demand. A direct link waits on the first load. Once the city is open, the map stays usable while that first load runs. The extra layers enter at 1.8 CSS pixels per map unit and leave below 1.55. River view can enter at a lower scale. The EverBank replay loads the passengers before playback and keeps the detailed models through the chant. Reduced graphics uses the same cast on smaller meshes. The 2D compatibility map uses frames rendered from these characters.
 
+In reduced graphics, the overhead camera picks up the full sun cycle and textured surfaces at 2.6 CSS pixels per map unit. They stay on until you zoom out below 2.1. Roads, turf and platforms share a mipmapped grain tile. At 5 pixels per unit, cars cast contact shadows and headlights light the road. The renderer skips live water reflections and postprocessing.
+
+Daytime close-ups reuse a cached 1024 × 1024 shadow map. If at least 36 of 72 consecutive moving frames take longer than 21 ms, the game drops those shadows for the rest of the close-up. Lighting and textures stay on. Zooming out and back in gives shadows another try.
+
 ## Asset sources
 
 Ready-to-use assets are included in the project. Rebuilding them is optional.
