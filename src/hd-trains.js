@@ -10,7 +10,7 @@ import { fanSeats } from './hd-fan-seats.js'
 // on the guideway and fit the shorter undercarriage below the same sill.
 const lengthScale = 8.4 / 4.79,
   heightScale = 2.04
-function fitCoach(geometry) {
+export function fitCoach(geometry) {
   const p = geometry.attributes.position
   for (let i = 0; i < p.count; i++) {
     const y = p.getY(i)
@@ -40,10 +40,7 @@ export async function trainFinish(world) {
 function detailedTrains(world, createCoach) {
   const { windowLight, cityReflection } = world.scene.userData
   const fitted = new WeakSet(),
-    lit = new WeakSet(),
-    deployed = new WeakMap()
-  const groups = [throughRiders(world), throughRiders(world)]
-  const assigned = new Map()
+    lit = new WeakSet()
   let fanGlass, riderGlass
   function finish(material, inside) {
     if (lit.has(material) || !material.isMeshStandardMaterial) return
@@ -68,9 +65,8 @@ function detailedTrains(world, createCoach) {
       if (material.transparent) material.emissive.setRGB(0.058 * night, 0.038 * night, 0.015 * night)
     }
   }
-  function fit(car, number) {
+  function fit(number) {
     const model = createCoach(number)
-    model.scale.set(lengthScale, heightScale, 1.94)
     model.traverse((mesh) => {
       if (!mesh.isMesh) return
       if (!fitted.has(mesh.geometry)) {
@@ -91,10 +87,24 @@ function detailedTrains(world, createCoach) {
       riderGlass.opacity = 0.46
       finish(riderGlass, false)
     }
-    const coach = { model, windows, glass: windows.material }
-    deployed.set(car, coach)
-    return coach
+    const glass = windows.material
+    return {
+      model,
+      finish(fans, occupied) {
+        fanSeats(model, fans && occupied)
+        windows.material = fans ? fanGlass : occupied ? riderGlass : glass
+      },
+    }
   }
+  return deployCoaches(world, fit)
+}
+
+// Both coach variants use the same boarding coordinates, fitted sill and
+// doors. Only the nearest pair of trains gets an interior and occupants.
+export function deployCoaches(world, fit, compact = false) {
+  const deployed = new WeakMap()
+  const groups = [throughRiders(world), throughRiders(world)]
+  const assigned = new Map()
   const projection = new Matrix4(),
     frustum = new Frustum(),
     sphere = new Sphere(new Vector3(), 19)
@@ -102,14 +112,19 @@ function detailedTrains(world, createCoach) {
     candidates = []
   function restore(train) {
     for (const [i, car] of train.cars.entries()) {
-      deployed.get(car).model.removeFromParent()
+      const coach = deployed.get(car)
+      coach.model.removeFromParent()
+      if (coach.release) {
+        coach.release()
+        deployed.delete(car)
+      }
       if (train.supporters) train.supporters[i].visible = true
       car.children[0].visible = true
     }
   }
   return function update(camera) {
     candidates.length = 0
-    if (world.hdActive && camera) {
+    if (camera && (compact ? world.low : world.hdActive)) {
       camera.updateMatrixWorld()
       frustum.setFromProjectionMatrix(
         projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
@@ -154,9 +169,14 @@ function detailedTrains(world, createCoach) {
         assigned.set(train, free)
       }
       const riders = assigned.get(train)
-      const full = train === candidates[0].train && span >= 200 && distance < 60
+      const full = !compact && train === candidates[0].train && span >= 200 && distance < 60
       for (const [i, car] of train.cars.entries()) {
-        const coach = deployed.get(car) ?? fit(car, train.number)
+        let coach = deployed.get(car)
+        if (!coach) {
+          coach = fit(train.number)
+          coach.model.scale.set(lengthScale, heightScale, 1.94)
+          deployed.set(car, coach)
+        }
         if (!coach.model.parent) {
           // The game keeps updating the original hidden door frames, so
           // returning to the map mid-stop never resets their position.
@@ -167,9 +187,8 @@ function detailedTrains(world, createCoach) {
         coach.model.userData.doors(train.doors ?? 0, side)
         const fans = train.supporters?.[i]
         const occupied = !!riders && riders.board(coach.model, i, train.number, fans, full)
-        fanSeats(coach.model, !!fans && occupied)
+        coach.finish(!!fans, occupied)
         if (fans) fans.visible = false
-        coach.windows.material = train.supporters ? fanGlass : occupied ? riderGlass : coach.glass
       }
     }
   }

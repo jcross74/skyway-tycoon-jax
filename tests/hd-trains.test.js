@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import * as T from 'three'
 import { loadFleet, makeTrain, openDoors } from '../src/models.js'
 import { trainFinish } from '../src/hd-trains.js'
+import { reducedTrains } from '../src/reduced-trains.js'
 import { updateTrainFans } from '../src/trainFans.js'
 
 // The loader uses two canvases for printing the wrap and run numbers.
@@ -26,7 +27,7 @@ function printingSurface() {
   return { getContext: () => context }
 }
 
-test('HD coaches follow game door banks, leave room for supporters and release cleanly', async (t) => {
+async function coachScene(t) {
   const previous = globalThis.document
   globalThis.document = { createElement: printingSurface }
   t.after(() => {
@@ -44,6 +45,56 @@ test('HD coaches follow game door banks, leave room for supporters and release c
   const scene = new T.Scene()
   scene.userData.windowLight = { value: 0 }
   scene.userData.cityReflection = new T.Texture()
+  return scene
+}
+
+test('compact glazing shares the sliding doors and swaps service numbers on reuse', async (t) => {
+  const scene = await coachScene(t)
+  const world = { scene, low: true, sun: new T.DirectionalLight(), h: 800 }
+  const camera = new T.OrthographicCamera(-22, 22, 14, -14, .1, 100)
+  camera.position.z = 30
+  const update = await reducedTrains(world)
+  const train = makeTrain(scene, world, 102)
+  world.trains = [train]
+  train.doors = .75
+  train.doorSide = 1
+  update(camera)
+  function uniforms(mesh) {
+    const shader = { ...T.ShaderLib[mesh.material.transparent ? 'basic' : 'lambert'], uniforms: {} }
+    mesh.material.onBeforeCompile(shader)
+    return shader.uniforms
+  }
+  const originals = train.cars.map(car => car.getObjectByName('Compact Skyway coach'))
+  const signs = originals.map((car, i) => {
+    const [body, glass] = car.children
+    const panes = uniforms(glass)
+    assert.equal(panes.coachCity.value, scene.userData.cityReflection)
+    assert.equal(panes.coachNight, scene.userData.windowLight)
+    assert.equal(panes.opening, uniforms(body).opening)
+    assert.equal(panes.opening.value, i ? .75 : -.75)
+    return panes.coachSign.value
+  })
+  assert.equal(signs[0], signs[1])
+  train.doorSide = -1
+  update(camera)
+  assert.deepEqual(originals.map(car => uniforms(car.children[1]).opening.value), [.75, -.75])
+  update(null)
+  assert.ok(train.cars.every(car => car.children.length === 1 && car.children[0].visible))
+
+  const next = makeTrain(scene, world, 109)
+  world.trains = [next]
+  update(camera)
+  for (const car of next.cars) {
+    const coach = car.getObjectByName('Compact Skyway coach')
+    assert.ok(originals.includes(coach))
+    const panes = uniforms(coach.children[1])
+    assert.notEqual(panes.coachSign.value, signs[0])
+    assert.equal(Math.abs(panes.opening.value), 0)
+  }
+})
+
+test('HD coaches follow game door banks, leave room for supporters and release cleanly', async (t) => {
+  const scene = await coachScene(t)
   const world = {
     scene,
     hdActive: true,

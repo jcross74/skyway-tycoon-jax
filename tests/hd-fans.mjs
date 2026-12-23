@@ -17,8 +17,10 @@ try {
       const page = await browser.newPage({ viewport, hasTouch: tablet, isMobile: tablet })
       const errors = []
       const downloads = new Set()
+      const coaches = new Set()
       page.on('request', (request) => {
         const path = new URL(request.url()).pathname
+        if (path === '/skyway-compact.glb' || path === '/showcase-train.glb') coaches.add(path)
         if (path.startsWith('/commuters/') && path.endsWith('.bin')) downloads.add(path)
       })
       page.on('pageerror', (e) => errors.push(e.message))
@@ -57,8 +59,10 @@ try {
             const { scene } = window.cityView
             const deck = scene.userData.hdFootTraffic
             const cabin = []
+            const coaches = []
             scene.traverseVisible((m) => {
               if (m.name === 'Jaguars supporters') cabin.push(...m.children)
+              if (m.name === 'Compact Skyway coach') coaches.push(m)
             })
             const waving = (list) =>
               list.filter(
@@ -67,6 +71,14 @@ try {
                   m.userData.legs?.every((side) => side.hand.position.y > 1.56),
               ).length
             return {
+              compactCoaches: coaches.length,
+              // One merged shell and one transparent pass per car, including
+              // the moving door glass and cab number. Riders use their own rigs.
+              batched: coaches.every((car) => {
+                const parts = car.children.filter((m) => m.isMesh)
+                const panes = parts.find((m) => m.material.transparent)
+                return parts.length === 2 && panes?.material.forceSinglePass && !panes.material.depthWrite
+              }),
               cabinCompact: cabin.every((m) => m.geometry.index.count <= 9000),
               aboard: cabin.filter((m) => m.isSkinnedMesh).length,
               walking: deck.length,
@@ -82,12 +94,14 @@ try {
         last = time
         const label =
           (low ? 'Reduced ' : 'Full ') + viewport.width + 'px at ' + time + 's ' + JSON.stringify(result)
+        assert.ok(result.batched && result.compactCoaches <= (low ? 4 : 0), label)
         if (low) {
           assert.equal(result.compact, result.walking, label)
           assert.ok(result.cabinCompact, label)
         }
         assert.ok(result.detailed, label)
         if (time === 9.55) {
+          if (low) assert.ok(result.compactCoaches >= 2, label)
           assert.equal(result.aboard, 16, label)
           assert.equal(result.raisedAboard, 16, label)
         }
@@ -102,6 +116,7 @@ try {
       }
       assert.equal([...downloads].filter((path) => path.endsWith('.lod.bin')).length, 11)
       assert.equal(downloads.size, low ? 11 : 22)
+      assert.deepEqual([...coaches], [low ? '/skyway-compact.glb' : '/showcase-train.glb'])
       assert.deepEqual(errors, [])
       await page.close()
     }

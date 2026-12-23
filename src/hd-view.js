@@ -50,7 +50,7 @@ export function wantsDetail(w) {
 
 export function detailView(w, geo) {
   w.perspective = { traffic: true, boat: true, train: false }
-  const compact = reducedLight(w)
+  const compact = reducedLight(w, geo)
   let pending, session, notice, people, loading
   function showLoading() {
     notice = document.createElement('div')
@@ -84,7 +84,9 @@ export function detailView(w, geo) {
     async preload(ride = false) {
       compact.prepare()
       if (!wantsDetail(w)) {
-        if (ride || w.scale >= 5) await preloadCommuters(true)
+        const trainView = w.low && (ride || w.follow === 'river' || (w.follow === 'train' && w.scale >= 4))
+        if (trainView || w.scale >= 5 || ride)
+          await Promise.all([preloadCommuters(true), trainView && compact.preload()])
         return
       }
       const boot = document.getElementById('boot')

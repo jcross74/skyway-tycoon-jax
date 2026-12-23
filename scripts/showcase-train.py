@@ -1,8 +1,10 @@
 """Build the standalone Acosta showcase coach from Skyway-200 running gear.
 Run Blender --background --factory-startup --python-exit-code 1 --python scripts/showcase-train.py
+Append -- --compact to export just the reduced graphics coach.
 The procedural wrap and car numbers are applied at load time in showcase-train.js.
 """
 import bpy
+import sys
 from pathlib import Path
 from mathutils import Vector
 from math import sin, cos, pi
@@ -15,6 +17,7 @@ scene = bpy.context.scene
 scene.unit_settings.system = 'METRIC'
 scene.name = 'Acosta · JTA Skyway'
 parts = {}
+compact = '--compact' in sys.argv
 white, navy, blue = 0xffffff, 0x002342, 0x007cd9
 black, gasket, alloy, pewter = 0x10151b, 0x162029, 0xcdd4d6, 0x627687
 lit, gold = 0xfff5d4, 0xf7b325
@@ -50,6 +53,17 @@ def band(part, a, b, tint, normal=None, smooth=False):
         face(part, [a[i-1],b[i-1],b[i],a[i]],tint,normal,smooth)
 
 def box(x,y,z,w,h,d,c,p='Satin',r=0):
+    if compact:
+        # Louvres and vent slats are too thin for their bevels or sides to
+        # be seen from the map camera. Retain the face that catches the sun.
+        if y > 4.5:
+            face(p,[(u,y+h/2,v) for u,v in ring(x,z,w,d)],c,(0,1,0))
+            return
+        if h < .04 and y < .72:
+            side = 1 if z > 0 else -1
+            face(p,[(u,v,z+side*d/2) for u,v in ring(x,y,w,h)],c,(0,0,side))
+            return
+        r=0
     path=ring(x,z,w,d,r,3)
     a,b=([(u,y+t*h/2,v) for u,v in path] for t in sides)
     band(p,a,b,c)
@@ -57,6 +71,8 @@ def box(x,y,z,w,h,d,c,p='Satin',r=0):
     face(p,b,c,(0,1,0))
 
 def pipe(start,end,r,c,p='Satin',n=10):
+    if compact:
+        n=4 if r < .08 else 8
     a,b=map(Vector,[start,end])
     v=(b-a).normalized()
     u=v.orthogonal().normalized()
@@ -64,6 +80,8 @@ def pipe(start,end,r,c,p='Satin',n=10):
     points=[r*(u*cos(2*pi*i/n)+w*sin(2*pi*i/n)) for i in range(n)]
     low,high=([q+m for m in points] for q in (a,b))
     band(p,high,low,c,None,True)
+    if compact and r < .08:
+        return
     face(p,low,c,-v)
     face(p,high,c,v)
 
@@ -88,6 +106,7 @@ for s in sides:
     for x in [-5.36,5.36]:
         for d in sides:
             pipe((x+d*1.0,.49,s*1.42),(x+d*1.0,.49,s*1.5),.23,0x525a63)
+            if compact: continue
             for k in range(6):
                 v=k*pi/3
                 u=x+d*1.0+.16*cos(v)
@@ -223,6 +242,7 @@ for s in sides:
         pipe((x,1.03,s*.87),(x,3.84,s*.87),.026,alloy)
     pipe((-7.86,3.2,s*.87),(6.23,3.2,s*.87),.026,alloy)
     for i in range(16):
+        if compact and i % 2: continue
         x=i*.8-6.35
         pipe((x,3.2,s*.87),(x,3.02,s*.87),.014,black,'Trim')
         pipe((x-.085,2.91,s*.87),(x+.085,2.91,s*.87),.018,gold)
@@ -254,6 +274,7 @@ for s in sides:
     box(7.18,2.031,s*.9,.46,.05,.78,0x455765,'Cabin',.065)
     box(7.181,2.058,s*.9,.425,.014,.74,0x19232c,'Trim',.065)
     for i in range(12):
+        if compact: break
         box(7.181,2.067,s*.90+i*.055-.315,.36,.012,.01,0x64747f)
     pipe((6.57,1.016,s*1.38),(6.57,3.92,s*1.38),.042,pewter)
     pipe((6.57,2.15,s*1.38),(6.57,2.15,s*.4),.032,alloy)
@@ -305,7 +326,9 @@ for name,(vertices,indices,faces) in parts.items():
     scene.collection.objects.link(obj)
     obj.select_set(True)
 bpy.context.view_layer.update()
-bpy.ops.export_scene.gltf(filepath=str(root/'public'/'showcase-train.glb'), export_format='GLB',
+filename = 'skyway-compact.glb' if compact else 'showcase-train.glb'
+bpy.ops.export_scene.gltf(filepath=str(root/'public'/filename), export_format='GLB',
     use_selection=True, export_vertex_color='ACTIVE',export_cameras=False,export_lights=False)
-bpy.context.preferences.filepaths.save_version=0
-bpy.ops.wm.save_as_mainfile(filepath=str(root/'models'/'Showcase-102.blend'),compress=True)
+if not compact:
+    bpy.context.preferences.filepaths.save_version=0
+    bpy.ops.wm.save_as_mainfile(filepath=str(root/'models'/'Showcase-102.blend'),compress=True)

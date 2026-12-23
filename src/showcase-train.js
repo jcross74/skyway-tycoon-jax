@@ -15,8 +15,9 @@ function canvas(width, height, draw) {
 
 // Project the whole Jacksonville waterfront onto a closed-up car so that
 // the skyline splits at the leaves when passengers step onto the platform.
-function waterfront() {
-  return canvas(2048, 512, (ctx) => {
+export function waterfront(scale = 1) {
+  return canvas(2048 * scale, 512 * scale, (ctx) => {
+    ctx.scale(scale, scale)
     ctx.translate(1024, 512)
     ctx.scale(125, -112)
     const blue = ctx.createLinearGradient(0, 0.6, 0, 4.32)
@@ -205,8 +206,9 @@ function waterfront() {
   })
 }
 
-function markings(number) {
-  const texture = canvas(512, 256, (ctx) => {
+export function cabTexture(number, scale = 1) {
+  return canvas(512 * scale, 256 * scale, (ctx) => {
+    ctx.scale(scale, scale)
     ctx.textAlign = 'center'
     ctx.font = 'italic 900 102px Arial'
     ctx.fillStyle = '#fff8f3'
@@ -217,7 +219,9 @@ function markings(number) {
     ctx.font = 'italic 900 93px Arial'
     ctx.fillText('JTA', 256, 222)
   })
-  const material = new T.MeshBasicMaterial({ map: texture, alphaTest: 0.4, toneMapped: false })
+}
+
+export function cabDecals() {
   const face = new T.BufferGeometry()
   const points = [],
     uv = [],
@@ -241,7 +245,12 @@ function markings(number) {
   face.setAttribute('position', new T.Float32BufferAttribute(points, 3))
   face.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   face.setIndex(index)
-  return new T.Mesh(face, material)
+  return face
+}
+
+function markings(number) {
+  const material = new T.MeshBasicMaterial({ map: cabTexture(number), alphaTest: 0.4, toneMapped: false })
+  return new T.Mesh(cabDecals(), material)
 }
 
 // The independent ride owns its own passengers. Coaches in the simulation
@@ -264,6 +273,19 @@ function passengers(car, number, index) {
   car.userData.ride = (time) => {
     if (people.visible && car.visible) for (const actor of people.children) actor.userData.stand(time)
   }
+}
+
+export function wrapCoordinates(geometry, name) {
+  const p = geometry.attributes.position
+  const uv = new T.Float32BufferAttribute(new Float32Array(p.count * 2), 2)
+  const panel = /^Panel-1(-?1)$/.exec(name)
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i)
+    // Reverse the warning label on the far side, keeping the wrap continuous.
+    if (panel && p.getY(i) > 3.66) x = 2 * (Math.sign(x) * 4.79 + Number(panel[1]) * 0.5) - x
+    uv.setXY(i, 0.5 + (x * 125) / 2048, (p.getY(i) * 112) / 512)
+  }
+  return uv
 }
 
 export async function loadExpress() {
@@ -305,19 +327,7 @@ export async function loadExpress() {
     mesh.material = materials[mesh.name] ?? (mesh.name.startsWith('Panel') ? wrap : glass)
     mesh.castShadow = !mesh.material.transparent
     mesh.receiveShadow = true
-    if (mesh.material === wrap) {
-      const p = mesh.geometry.attributes.position,
-        uv = []
-      const panel = /^Panel-1(-?1)$/.exec(mesh.name)
-      for (let i = 0; i < p.count; i++) {
-        let x = p.getX(i)
-        // Reverse only the warning label on the far side, keeping the
-        // skyline continuous with the fixed panels on both sides.
-        if (panel && p.getY(i) > 3.66) x = 2 * (Math.sign(x) * 4.79 + Number(panel[1]) * 0.5) - x
-        uv.push(0.5 + (x * 125) / 2048, (p.getY(i) * 112) / 512)
-      }
-      mesh.geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-    }
+    if (mesh.material === wrap) mesh.geometry.setAttribute('uv', wrapCoordinates(mesh.geometry, mesh.name))
   })
   const fleet = new Map()
   return function createCoach(number = 102, index) {

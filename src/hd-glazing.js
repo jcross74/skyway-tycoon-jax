@@ -3,7 +3,7 @@ import { Vector4 } from 'three'
 // All façades share the disc drawn by the sky. A negative warmth selects
 // the original planning-map materials, including while HD is loading.
 export function streetsideLight(scene) {
-  return (scene.userData.facadeSun ??= { value: new Vector4(-0.52, 0.69, 0.5, -1) })
+  return (scene.userData.facadeSun ??= { value: new Vector4(-0.8, 0.17, 0.57, -1) })
 }
 
 export function updateGlass(world, active) {

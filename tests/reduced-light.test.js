@@ -82,6 +82,34 @@ test('reduced streets and platforms share one tile and restore their base materi
   assert.equal(w.sun.shadow.intensity, 1)
 })
 
+test('river and city views share the panorama without allocating a second camera pass', () => {
+  const { w, view, camera } = fixture()
+  const base = w.surface.material
+  const panorama = (w.scene.userData.cityReflection = new T.Texture())
+  w.waterUniforms = { tide: { value: 0 } }
+  w.follow = 'river'
+  w.scale = 1
+  view.update(new T.PerspectiveCamera())
+  const river = w.surface.material
+  const shader = { ...T.ShaderLib.lambert, uniforms: {} }
+  river.onBeforeCompile(shader)
+  assert.equal(shader.uniforms.city.value, panorama)
+  assert.equal(shader.uniforms.tide, w.waterUniforms.tide)
+  assert.equal(shader.uniforms.waveMap.value.image.width, 256)
+  assert.match(shader.fragmentShader, /#define COMPACT_RIVER/)
+  assert.equal(w.renderer.shadowMap.enabled, false)
+  w.scale = 5
+  view.update(camera)
+  assert.equal(w.surface.material, river)
+  w.scale = 1
+  view.update(camera)
+  assert.equal(w.surface.material, base)
+  view.update(new T.PerspectiveCamera())
+  w.low = false
+  view.prepare()
+  assert.equal(w.surface.material, base)
+})
+
 test('static shadows only refresh for changed light or map coverage and turn off at night', () => {
   const { w, view, camera } = fixture()
   view.update(camera)

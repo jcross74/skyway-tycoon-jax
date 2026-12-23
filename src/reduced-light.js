@@ -1,9 +1,12 @@
 import { Vector3 } from 'three'
+import { estuaryFinish } from './hd-water.js'
+import { streetsideLight } from './hd-glazing.js'
 import { lightCity, staticSun } from './hd-daylight.js'
 import { platformFinish } from './hd-platforms.js'
+import { reducedFoliage } from './reduced-foliage.js'
 import { aggregateFor } from './hd-roads-grain.js'
 
-// Keep the survey geometry, lane markings and water shader. The same
+// Keep the survey geometry and lane markings. The same
 // mipmapped aggregate as the HD guideway supplies grain and weathering.
 // No new scene geometry, scanned textures or screen-sized colour pass.
 const street = /* glsl */ `
@@ -25,34 +28,24 @@ const street = /* glsl */ `
   }
 `
 
-const land = /* glsl */ `
-  if (wet == 0.) {
-    vec4 grit = texture2D(cityGrain,bank*.11);
-    float turf = smoothstep(.03,.18,diffuseColor.g-diffuseColor.r);
-    float age = .28*(grit.r-.5)+.57*(grit.g-.5);
-    outgoingLight *= mix(vec3(.88,.90,.94),vec3(.63,.58,.39),turf)*(1.+age);
-  }
-`
-
-function grain(source, tile, road) {
+function grain(source, tile) {
   const material = source.clone()
-  material.customProgramCacheKey = () => (road ? 'compactStreet' : 'compactBanks')
+  material.customProgramCacheKey = () => 'compactStreet'
   material.onBeforeCompile = (shader, renderer) => {
     source.onBeforeCompile(shader, renderer)
     shader.uniforms.cityGrain = { value: tile }
-    const uv = road ? 'varying vec2 roadXZ;\n' : ''
-    if (road)
-      shader.vertexShader =
-        uv +
-        shader.vertexShader.replace(
-          '#include <project_vertex>',
-          'roadXZ = transformed.xz;\n#include <project_vertex>',
-        )
-    const slot = road ? '#include <alphamap_fragment>' : '#include <opaque_fragment>'
+    const uv = 'varying vec2 roadXZ;\n'
+    shader.vertexShader =
+      uv +
+      shader.vertexShader.replace(
+        '#include <project_vertex>',
+        'roadXZ = transformed.xz;\n#include <project_vertex>',
+      )
+    const slot = '#include <alphamap_fragment>'
     shader.fragmentShader =
       uv +
       'uniform sampler2D cityGrain;\n' +
-      shader.fragmentShader.replace(slot, (road ? street : land) + '\n' + slot)
+      shader.fragmentShader.replace(slot, street + '\n' + slot)
   }
   return material
 }
@@ -61,16 +54,13 @@ function surfaces(w) {
   const platform = platformFinish(w, true)
   const tile = aggregateFor(w.scene)
   const roads = w.scene.getObjectByName('Jacksonville streets')?.children ?? []
-  const paving = roads[0]?.material,
-    terrain = w.surface.material
-  const road = paving && grain(paving, tile, true)
-  const banks = grain(terrain, tile, false)
+  const paving = roads[0]?.material
+  const road = paving && grain(paving, tile)
   let active = false
   return (camera) => {
     if (active !== !!camera) {
       active = !!camera
       for (const mesh of roads) mesh.material = active ? road : paving
-      w.surface.material = active ? banks : terrain
     }
     platform(camera)
   }
@@ -149,7 +139,7 @@ export function shadowBudget() {
   }
 }
 
-export function reducedLight(w) {
+export function reducedLight(w, geo) {
   const { sun, renderer } = w
   const shadow = sun.shadow
   const defaults = {
@@ -167,15 +157,27 @@ export function reducedLight(w) {
     anchor,
     budget,
     allowShadows = true
+  let coaches, pending, river, trees
+  function preload() {
+    return pending ??= import('./reduced-trains.js')
+      .then(({ reducedTrains }) => reducedTrains(w))
+      .then((update) => {
+        coaches = update
+        w.dirty = true
+      })
+      .catch((error) => console.warn('Keeping map coaches.', error))
+  }
   function leave() {
     if (!budget) return
     budget = anchor = null
+    streetsideLight(w.scene).value.set(-.8, .17, .57, -1)
     supports(null)
     finish(null)
     w.shadowAt = null
     w.apply()
   }
   return {
+    preload,
     frame(now) {
       if (budget && allowShadows && sun.castShadow) allowShadows = budget(now, w.clock)
     },
@@ -188,6 +190,9 @@ export function reducedLight(w) {
       shadow.map = null
       renderer.shadowMap.needsUpdate = true
       if (!reduced) {
+        river?.(null)
+        trees?.(null)
+        coaches?.(null)
         leave()
         renderer.shadowMap.enabled = sun.castShadow = true
         shadow.intensity = defaults.intensity
@@ -197,8 +202,18 @@ export function reducedLight(w) {
     },
     update(camera) {
       const next = w.scale >= (budget ? 2.1 : 2.6) && camera.isOrthographicCamera
+      const crossing = camera.isPerspectiveCamera && w.follow === 'river'
+      if (next || crossing) {
+        river ??= estuaryFinish(w, aggregateFor(w.scene))
+        trees ??= reducedFoliage(w, geo)
+      }
+      const close = crossing || (next && w.scale * camera.zoom >= 4)
+      if (close && !pending && w.trains?.length) preload()
+      trees?.(next || crossing ? camera : null)
       if (!next) {
         leave()
+        river?.(crossing ? camera : null)
+        coaches?.(crossing ? camera : null)
         renderer.shadowMap.enabled = sun.castShadow = false
         return
       }
@@ -220,9 +235,12 @@ export function reducedLight(w) {
         anchor = null
         sun.position.copy(sun.target.position).addScaledVector(direction, 8700)
       }
+      streetsideLight(w.scene).value.set(direction.x, direction.y, direction.z, -1)
+      river(camera)
       supports(w.deck, w.shadowAt)
       finish ??= surfaces(w)
       finish(camera)
+      coaches?.(close ? camera : null)
     },
   }
 }

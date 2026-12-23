@@ -3,12 +3,13 @@ import * as T from 'three'
 // Bake two slopes from the same height field. Integer spatial frequencies
 // give both axes a seamless wrap without per-pixel trigonometry. The spare
 // channels carry coarse and fine noise for the banks and masonry.
-export function riverTile() {
-  const size = 512,
-    mask = size - 1
+export function riverTile(compact = false) {
+  const bits = compact ? 8 : 9
+  const size = 1 << bits
+  const mask = size - 1
   const data = new Uint8Array(size * size * 4)
   const wave = Float32Array.from({ length: size }, (_, i) => Math.cos((2 * Math.PI * i) / size))
-  const waves = Array.from({ length: 34 }, (_, i) => {
+  const waves = Array.from({ length: compact ? 18 : 34 }, (_, i) => {
     const period = 6 + i * 1.78
     const x = Math.round(period * Math.cos(i * 17.33))
     const z = Math.round(1.4 * period * Math.sin(i * 8.13))
@@ -18,7 +19,7 @@ export function riverTile() {
   const rng = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   for (let i = 0; i < size * size; i++) {
     const x = i & mask,
-      z = i >> 9
+      z = i >> bits
     let a = 0,
       b = 0
     for (let j = 0; j < waves.length; j++) {
@@ -37,21 +38,24 @@ export function riverTile() {
   tile.magFilter = T.LinearFilter
   tile.minFilter = T.LinearMipmapLinearFilter
   tile.generateMipmaps = true
-  tile.anisotropy = 4
+  tile.anisotropy = compact ? 1 : 4
   tile.needsUpdate = true
   return tile
 }
 
-export function estuaryFinish(w) {
+// Reduced close-ups reuse the city's panorama. There is no mirror camera
+// or extra scene pass. Keep the same bank texture as the streets.
+export function estuaryFinish(w, compactGrain) {
   const { surface } = w
   const base = surface.material
   const high = base.clone()
   const direction = new T.Vector3()
   const focal = new T.Vector2()
   const horizon = new T.Color(0xb0d2e9)
-  const tile = riverTile()
-  high.customProgramCacheKey = () => 'stJohns'
+  const tile = riverTile(!!compactGrain)
+  high.customProgramCacheKey = () => compactGrain ? 'compactBanks' : 'stJohns'
   high.onBeforeCompile = (shader) => {
+    if (compactGrain) shader.uniforms.cityGrain = { value: compactGrain }
     Object.assign(shader.uniforms, w.waterUniforms, {
       waveMap: { value: tile },
       riverSun: { value: direction },
@@ -67,6 +71,7 @@ export function estuaryFinish(w) {
       )
     shader.fragmentShader =
       `
+      ${compactGrain ? '#define COMPACT_RIVER\nuniform sampler2D cityGrain;' : ''}
       varying vec2 bank;
       uniform sampler2D skyline, waveMap, city;
       uniform vec3 riverSun,riverHorizon;
@@ -110,6 +115,10 @@ export function estuaryFinish(w) {
         float footprint=sqrt(max(dot(dxBank,dxBank),dot(dyBank,dyBank)));
         vec2 wind=textureGrad(waveMap,bank/65.+vec2(-.014,.018)*tide,dxBank/65.,dyBank/65.).xy-.5;
         vec2 chop=textureGrad(waveMap,bank.yx/22.+vec2(.027,.013)*tide,dxBank.yx/22.,dyBank.yx/22.).yx-.5;
+      #ifdef COMPACT_RIVER
+        vec2 swell = wind;
+        vec2 wave = .88*wind+.62*chop;
+      #else
         vec2 swell=textureGrad(waveMap,bank/248.-vec2(.005,.003)*tide,dxBank/248.,dyBank/248.).rg-.5;
         // Fine, slower capillaries only resolve in the near foreground.
         vec2 wave=.78*wind+.49*chop+.28*swell;
@@ -117,14 +126,18 @@ export function estuaryFinish(w) {
           vec2 ripples=textureGrad(waveMap,bank/6.8+vec2(-.046,.009)*tide,dxBank/6.8,dyBank/6.8).rg-.5;
           wave+=ripples*.27*(1.-smoothstep(.035,.24,footprint));
         }
+      #endif
         vec3 n=normalize(vec3(wave.x*.221,1.,wave.y*.273));
         vec3 ray=reflect(-eye,n);
         float cosine=saturate(dot(n,eye));
         float fresnel=riverFresnel(cosine);
         vec3 reflected;
+      #ifndef COMPACT_RIVER
         if(mirrorMix>0.) {
           reflected=riverMirror(eye,ray,footprint);
-        }else{
+        }else
+      #endif
+        {
           // The map and train camera reuse the city panorama. Blend into
           // the live horizon near the waterline and cool the sky at night.
           vec3 skyTex=textureLod(city,equirectUv(ray),2.25).rgb;
@@ -155,11 +168,18 @@ export function estuaryFinish(w) {
         color+=gleam*shimmer*sunlit*(1.-.72*twilight);
         outgoingLight=mix(outgoingLight,color,wet);
       }else{
+      #ifdef COMPACT_RIVER
+        vec4 grain=texture2D(cityGrain,bank*.11);
+        float green=smoothstep(.03,.18,diffuseColor.g-diffuseColor.r);
+        float m=.28*(grain.r-.5)+.57*(grain.g-.5);
+        outgoingLight*=mix(vec3(.88,.90,.94),vec3(.63,.58,.39),green)*(1.+m);
+      #else
         vec4 grain=texture2D(waveMap,bank*.134);
         vec4 turf=texture2D(waveMap,bank*.027);
         float green=smoothstep(.013,.15,diffuseColor.g-diffuseColor.r);
         float m=.62*(grain.z-.5)+.28*(turf.r-.5)+.25*(turf.g-.5);
         outgoingLight*=mix(vec3(.77,.79,.83),vec3(.54,.49,.33),green)*(1.+m);
+      #endif
       }
       #include <opaque_fragment>`,
       )
@@ -170,7 +190,8 @@ export function estuaryFinish(w) {
     const sun = w.scene.userData.hdSunDirection
     if (sun) direction.copy(sun)
     else direction.subVectors(w.sun.position, w.sun.target.position).normalize()
-    if (w.hdHorizon) horizon.copy(w.hdHorizon)
+    if (compactGrain) horizon.copy(w.sky.color).multiplyScalar(Math.max(.08, w.sky.intensity * .75))
+    else if (w.hdHorizon) horizon.copy(w.hdHorizon)
     if (camera.isPerspectiveCamera) {
       const lens = camera.projectionMatrix.elements
       focal.set(0.5 * lens[0], -0.5 * lens[5])

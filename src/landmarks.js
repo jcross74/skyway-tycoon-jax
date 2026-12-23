@@ -95,7 +95,7 @@ export function addLandmarks(scene, partition, buildings) {
   const downtown = 0.25
   let center, cos, sin
   let district
-  const sites = [], lightingSites = []
+  const sites = [], lightingSites = [], palms = []
 
   function site(lat, lon, r, angle = downtown) {
     center = { x: (lon + 81.66) * 96150, z: (30.325 - lat) * 110900, r }
@@ -731,6 +731,7 @@ export function addLandmarks(scene, partition, buildings) {
   }
 
   function palm(x, z, base, h) {
+    const first = glazing.length
     const y = base + h
     const r = h * 0.57
     disk(x, z, Math.min(0.36, h * 0.047), base, y, 0x98603e, 6)
@@ -739,6 +740,8 @@ export function addLandmarks(scene, partition, buildings) {
       paint.setHex(tint)
       triangle(local(a), local(b), local(c))
     })
+    const [px, , pz] = point(x, base, z)
+    palms.push({ first, end: glazing.length, x: px, y: base, z: pz, h })
   }
 
   function lettering(text, width, height, color, background) {
@@ -831,6 +834,36 @@ export function addLandmarks(scene, partition, buildings) {
     mesh.name = name
     mesh.castShadow = mesh.receiveShadow = true
     partition?.(mesh, sites)
+    // Store the palms last in each district so the close view can omit
+    // them with one draw range. Keep the survey and its normals intact.
+    if (palms.length) {
+      let offset = 0, next = 0
+      for (const part of [mesh, ...mesh.children]) {
+        const { attributes } = part.geometry
+        const count = attributes.position.count, first = next
+        while (next < palms.length && palms[next].first < offset + count) next++
+        if (next > first) {
+          const beds = palms.slice(first, next)
+          const size = beds.reduce((sum, p) => sum + p.end - p.first, 0)
+          for (const { array, itemSize } of Object.values(attributes)) {
+            const tail = new array.constructor(size * itemSize)
+            let moved = 0, from = 0
+            for (const p of beds) {
+              const a = (p.first - offset) * itemSize, b = (p.end - offset) * itemSize
+              if (moved) array.copyWithin(from - moved, from, a)
+              tail.set(array.subarray(a, b), moved)
+              moved += b - a
+              from = b
+            }
+            array.copyWithin(from - moved, from)
+            array.set(tail, array.length - moved)
+          }
+          part.userData.palmBeds = { beds, start: count - size }
+        }
+        offset += count
+      }
+      palms.length = 0
+    }
     sites.length = 0
     scene.add(mesh)
     positions.length = colors.length = glazing.length = glazingU.length = 0
