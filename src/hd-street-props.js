@@ -163,8 +163,10 @@ function grate() {
   return finish()
 }
 
-export function fixtures(night) {
-  const material = new T.MeshPhongMaterial({ vertexColors: true, shininess: 26, specular: 0x2a2b29 })
+export function fixtureMaterial(night, compact = false) {
+  const material = compact
+    ? new T.MeshLambertMaterial({ vertexColors: true })
+    : new T.MeshPhongMaterial({ vertexColors: true, shininess: 26, specular: 0x2a2b29 })
   material.onBeforeCompile = (shader) => {
     shader.uniforms.dusk = night
     shader.vertexShader =
@@ -180,5 +182,9 @@ export function fixtures(night) {
       `,
       )
   }
-  return { material, lamp: pole(false), signal: pole(true), hydrant: hydrant(), bench: bench(), grate: grate() }
+  return material
+}
+
+export function fixtures(night) {
+  return { material: fixtureMaterial(night), lamp: pole(false), signal: pole(true), hydrant: hydrant(), bench: bench(), grate: grate() }
 }

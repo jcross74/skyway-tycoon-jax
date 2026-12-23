@@ -8,7 +8,7 @@ const radial = (angle, r, y) => V(sin(angle) * r, y, cos(angle) * r)
 
 // A tree is a single indexed mesh, shared by trees with the same branching
 // habit. All measurements are relative to a medium-sized street tree.
-export function treeGeometry(palm, variant, near) {
+export function treeGeometry(palm, variant, near, { overhead = false } = {}) {
   let seed = 70439 + variant * 9817
   function random() {
     return (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
@@ -74,10 +74,12 @@ export function treeGeometry(palm, variant, near) {
       const drop = age ** 1.22 * 5.75 - 3.04 + random() * 0.34
       const reach = (0.37 + 0.64 * sin(0.24 + age * 2.82)) * size
       const roll = (random() - 0.5) * 0.9
-      const wide = 0.97 + random() * 0.45
-      const shade = (1.1 + random() * 0.31) * (1 - 0.48 * age)
-      if (!near && i % 4 === 0) continue
-      const sections = near ? 7 : 3
+      const wide = (0.97 + random() * 0.45) * (overhead ? 1.16 : 1)
+      const shade = (1.1 + random() * 0.31) * (1 - 0.48 * age) * (overhead ? 1.25 : 1)
+      if (!near && !overhead && i % 4 === 0) continue
+      // Spend the same 54 strips on a full crown. Only the six longest
+      // fronds need the extra bend at the side of the silhouette.
+      const sections = near ? 7 : overhead && (i < 8 || i > 13) ? 2 : 3
       for (let j = 0; j <= sections; j++) {
         const f = j / sections
         const point = origin.clone().add(radial(a, reach * f, 0.14 + sin(f * PI) * 1.37 - f * drop))
@@ -115,7 +117,7 @@ export function treeGeometry(palm, variant, near) {
       near ? 10 : 5,
       0.91,
     )
-    function tuft(p, angle, width, height, light, tile) {
+    function tuft(p, angle, width, height, light, tile, drape = false) {
       // A rounded spray of twigs at the actual end of a branch. Vertex
       // normals face out of the crown rather than along the polygon normal.
       const along = radial(angle, 1, 0)
@@ -136,12 +138,19 @@ export function treeGeometry(palm, variant, near) {
             .multiplyScalar(1.21 - t * 0.6)
             .addScaledVector(across, x * 0.87)
           n.y = t * 1.5 - 0.23
+          // From above, vertical leaf sprays turn edge-on and expose the
+          // branch tips. Lay the inner sprays over the canopy instead.
+          if (drape) {
+            pos.addScaledVector(along, width * (0.76 * t - 0.17))
+            pos.y = p.y + height * (0.26 + 0.43 * t)
+            n.y = 1.5
+          }
           const id = vertex(
             pos,
             n.normalize(),
             tile * 0.5 + 0.004 + (0.492 * j) / steps,
             0.494 - 0.489 * t,
-            light * (0.53 + 0.62 * t),
+            light * (0.53 + 0.62 * t) * (overhead ? 1.18 : 1),
           )
           if (i && j) panel(id - steps - 2, id - steps - 1, id, id - 1)
         }
@@ -168,7 +177,14 @@ export function treeGeometry(palm, variant, near) {
           if (k % 2 === 0) limb([turn, branch], [0.073, 0.021], 3, 0.87)
           tuft(branch, angle, size, size * 0.84, shade, tile)
           tuft(branch, angle + 1.48, size * 0.82, size * 0.72, shade * 0.84, 1 - tile)
-        } else if (k !== 3) tuft(branch, angle, size * 1.31, size * 0.99, shade, tile)
+        } else if (k !== 3) {
+          if (overhead && k === 1 && !top) {
+            branch.x *= 0.56
+            branch.z *= 0.56
+            branch.y += 0.6
+          }
+          tuft(branch, angle, size * 1.31, size * 0.99, shade, tile, overhead && k !== 0)
+        }
       }
     }
   }

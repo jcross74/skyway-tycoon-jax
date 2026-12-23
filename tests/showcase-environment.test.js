@@ -49,6 +49,12 @@ function checkTree(mesh, palm) {
 }
 
 for (const palm of [false, true]) {
+  test(`Overhead ${palm ? 'palm' : 'oak'} preserves the distant tree triangle budget`, () => {
+    const tree = treeGeometry(palm, 0, false, { overhead: true })
+    checkTree(tree, palm)
+    assert.equal(tree.index.count, treeGeometry(palm, 0, false).index.count)
+  })
+
   for (const variant of [0, 1, 2]) {
     const name = (palm ? 'River palm ' : 'Live oak ') + variant
     test(name + ' keeps its silhouette as distant branches simplify', () => {

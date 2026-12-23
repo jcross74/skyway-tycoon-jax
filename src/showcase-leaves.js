@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // One cutout atlas for trunks, palm leaflets and the small sprays at the ends
 // of oak branches. Painted once per scene. Coordinates below use 512 px tiles.
-export function leafAtlas(low) {
+export function leafAtlas(low, paintPalm) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = low ? 768 : 1024
   const g = canvas.getContext('2d')
@@ -81,33 +81,41 @@ export function leafAtlas(low) {
   }
   spray(0)
   spray(512)
-  // Irregular pairs of bladelets along the central rachis. The 3D spine
-  // sets the arch and twist of a frond, separately for every palm.
-  for (const side of [-1, 1]) {
-    for (let j = 0; j < 99; j++) {
-      if (random() < 0.12) continue
-      const f = j / 99
-      const y = 450 - 432 * f,
-        spread = (80 + 148 * Math.sin(Math.PI * (0.08 + 0.8 * f))) * (1 - f ** 3) * (0.61 + 0.39 * random())
-      const x = 256 + side * spread
-      const lift = 20 + Math.sin(f * Math.PI) * (57 + random() * 58)
-      const tone = 65 + random() * 82
-      g.beginPath()
-      g.moveTo(256, 512 + y + 5)
-      g.quadraticCurveTo(
-        256 + side * spread * 0.7,
-        512 + y - lift * 0.23,
-        x,
-        512 + Math.max(8, y - lift * 0.72),
-      )
-      g.quadraticCurveTo(256 + side * spread * 0.61, 512 + y - lift * 0.38, 256, 512 + y - 6)
-      g.fillStyle = 'rgb(' + tone + ' ' + (tone * 1.14 + 11) + ' ' + tone * 0.57 + ')'
-      g.fill()
-      stroke(256, 512 + y, 256 + side * spread * 0.56, y + 512 - lift * 0.27, 1.6, '#c7d36878')
+  if (paintPalm) {
+    g.save()
+    g.translate(0, 503)
+    g.scale(1, 1.23)
+    paintPalm(g)
+    g.restore()
+  } else {
+    // Irregular pairs of bladelets along the central rachis. The 3D spine
+    // sets the arch and twist of a frond, separately for every palm.
+    for (const side of [-1, 1]) {
+      for (let j = 0; j < 99; j++) {
+        if (random() < 0.12) continue
+        const f = j / 99
+        const y = 450 - 432 * f,
+          spread = (80 + 148 * Math.sin(Math.PI * (0.08 + 0.8 * f))) * (1 - f ** 3) * (0.61 + 0.39 * random())
+        const x = 256 + side * spread
+        const lift = 20 + Math.sin(f * Math.PI) * (57 + random() * 58)
+        const tone = 65 + random() * 82
+        g.beginPath()
+        g.moveTo(256, 512 + y + 5)
+        g.quadraticCurveTo(
+          256 + side * spread * 0.7,
+          512 + y - lift * 0.23,
+          x,
+          512 + Math.max(8, y - lift * 0.72),
+        )
+        g.quadraticCurveTo(256 + side * spread * 0.61, 512 + y - lift * 0.38, 256, 512 + y - 6)
+        g.fillStyle = 'rgb(' + tone + ' ' + (tone * 1.14 + 11) + ' ' + tone * 0.57 + ')'
+        g.fill()
+        stroke(256, 512 + y, 256 + side * spread * 0.56, y + 512 - lift * 0.27, 1.6, '#c7d36878')
+      }
     }
+    stroke(256, 1016, 256, 527, 6, '#a69a4d')
+    stroke(256, 1015, 256, 718, 9, '#b6b175')
   }
-  stroke(256, 1016, 256, 527, 6, '#a69a4d')
-  stroke(256, 1015, 256, 718, 9, '#b6b175')
   // Grey bark with long fissures and a second swatch for ringed palms.
   for (const x of [512, 768]) {
     g.fillStyle = x === 512 ? '#786954' : '#aa9472'

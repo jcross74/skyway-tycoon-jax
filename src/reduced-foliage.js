@@ -1,8 +1,10 @@
 import * as T from 'three'
 import { treeGeometry } from './showcase-canopy.js'
+import { paintFan } from './hd-palm.js'
 import { leafAtlas } from './showcase-leaves.js'
 import { streetSites } from './hd-street-sites.js'
 import { crossPoint, pierRadius } from './viaduct-supports.js'
+import { reducedSidewalk } from './reduced-sidewalk.js'
 
 // Match the HD street planting so changing graphics keeps the same species,
 // shade and lean at each curb. The compact meshes include their own trunks.
@@ -27,14 +29,15 @@ export function reducedFoliage(world, geo) {
   group.name = 'Reduced street trees'
   group.visible = false
   scene.add(group)
-  const atlas = leafAtlas(true)
+  // Paint the full mode's sabal fan into the existing 768 px atlas.
+  // Neither a bark download nor a second foliage material is needed.
+  const atlas = leafAtlas(true, paintFan)
   atlas.anisotropy = 1
+  // The traffic camera cuts through the near buildings. Keep the curb
+  // trees whole on both sides of the road, as in the full streetscape.
   const material = new T.MeshLambertMaterial({
     map: atlas, vertexColors: true, side: T.DoubleSide, alphaTest: 0.27,
   })
-  // Use the building cutaway while following a car. In other views the
-  // renderer leaves local clipping disabled.
-  if (world.sightline) material.clippingPlanes = [world.sightline]
   // Leaf normals already follow the outside of the crown, including the
   // reverse of each spray. Keep those normals on the shaded side too.
   material.onBeforeCompile = shader => {
@@ -42,7 +45,7 @@ export function reducedFoliage(world, geo) {
     shader.fragmentShader = shader.fragmentShader.replace(slot, slot + '\nnormal *= faceDirection;')
   }
   const trees = [false, true].map(palm => {
-    const mesh = new T.InstancedMesh(treeGeometry(palm, 0, false), material, 2048)
+    const mesh = new T.InstancedMesh(treeGeometry(palm, 0, false, { overhead: true }), material, 2048)
     mesh.name = palm ? 'Reduced sabal palms' : 'Reduced live oaks'
     mesh.count = 0
     mesh.setColorAt(0, new T.Color())
@@ -75,7 +78,8 @@ export function reducedFoliage(world, geo) {
   const focus = new T.Vector3(), previous = new T.Vector3(), rotation = new T.Quaternion()
   const projection = new T.Matrix4(), bed = new T.Vector3()
   const originalVisibility = new Map()
-  let version, stations, deck, riverEye
+  let version, stations, deck, riverEye, sidewalk, close, economical
+  const fixtures = []
   const piers = []
   function inView(x, z, radius, y = 8) {
     // The low Acosta lens can see several kilometres downriver. Stop
@@ -85,10 +89,11 @@ export function reducedFoliage(world, geo) {
     bounds.radius = radius
     return frustum.intersectsSphere(bounds)
   }
-  return function update(camera) {
+  return function update(camera, underLoad = false) {
     if (!camera) {
       if (!group.visible) return
       group.visible = false
+      sidewalk?.update(null)
       for (const [mesh, visible] of originalVisibility) mesh.visible = visible
       for (const { mesh, range } of landmarks) mesh.geometry.setDrawRange(range.start, range.count)
       originalVisibility.clear()
@@ -97,6 +102,7 @@ export function reducedFoliage(world, geo) {
     // Use the active lens, including the close-up of the fans.
     camera.updateMatrixWorld()
     riverEye = camera.isPerspectiveCamera ? camera.position : null
+    const detail = camera.isOrthographicCamera && world.scale * camera.zoom >= 5
     camera.getWorldDirection(focus)
     focus.multiplyScalar((8 - camera.position.y) / Math.min(-0.1, focus.y)).add(camera.position)
     let revision = 0
@@ -114,10 +120,11 @@ export function reducedFoliage(world, geo) {
       offset.copy(scale)
     }
     if (
-      group.visible && !changed && revision === version && stations === world.stations && deck === world.deck &&
+      group.visible && close === detail && economical === underLoad && !changed &&
+      revision === version && stations === world.stations && deck === world.deck &&
       focus.distanceToSquared(previous) < 16 && Math.abs(rotation.dot(camera.quaternion)) > 0.99996 &&
       projection.equals(camera.projectionMatrix)
-    ) return
+    ) return sidewalk?.light()
     if (!group.visible) {
       for (const mesh of batches) {
         originalVisibility.set(mesh, mesh.visible)
@@ -131,6 +138,8 @@ export function reducedFoliage(world, geo) {
       group.visible = true
     }
     version = revision
+    close = detail
+    economical = underLoad
     stations = world.stations
     if (deck !== world.deck) {
       deck = world.deck
@@ -139,7 +148,9 @@ export function reducedFoliage(world, geo) {
       for (const support of deck?.userData?.supports ?? []) {
         for (const offset of support.offsets) {
           const point = crossPoint(support, offset)
-          point.clearance = (pierRadius * support.legScale + 0.65) ** 2
+          const radius = pierRadius * support.legScale + 0.65
+          point.clearance = radius ** 2
+          point.gardenClearance = (radius + 3.2) ** 2
           piers.push(point)
         }
       }
@@ -170,29 +181,43 @@ export function reducedFoliage(world, geo) {
       const m = mesh.instanceMatrix.array
       for (let i = 0; i < mesh.count * 16; i += 16) {
         const x = m[i + 12], z = m[i + 14]
-        if (m[i + 13] < 0 || !inView(x, z, 38)) continue
+        if (m[i + 13] < 0 || !inView(x, z, close ? 26 : 38)) continue
         plant(x, z, palm, Math.hypot(m[i], m[i + 2]), seedAt(x, z))
       }
     }
     if (sites) {
+      fixtures.length = 0
       const { street, span } = sites
       const range = Math.min(340, 208 + 14 * world.scale * camera.zoom)
+      const fixtureRange = (economical ? 70 : 135) ** 2
       const stops = [...(stations?.values() ?? [])]
       const nearby = piers.filter(p => inView(p.x, p.z, 32))
       for (let i = Math.floor((focus.x - range) / span); i <= Math.floor((focus.x + range) / span); i++)
         for (let j = Math.floor((focus.z - range) / span); j <= Math.floor((focus.z + range) / span); j++) {
           if (!inView((i + 0.5) * span, (j + 0.5) * span, 0.71 * span + 26)) continue
           for (const p of street(i, j)) {
-            const { x, z } = p
-            if (p.kind !== 'tree' || !inView(x, z, 26)) continue
-            if ((x - focus.x) ** 2 + (z - focus.z) ** 2 > range ** 2) continue
+            const { x, z, kind } = p
+            const tree = kind === 'tree'
+            const tall = kind === 'lamp' || kind === 'signal'
+            const decorate = close && (!economical || tall)
+            if (!tree && !decorate) continue
+            const distance = (x - focus.x) ** 2 + (z - focus.z) ** 2
+            if (tree) {
+              if (distance > range ** 2 || !inView(x, z, close ? 16 : 26)) continue
+            } else if (distance > fixtureRange || !inView(x, z, tall ? 15 : 11, tall ? 4 : 1)) continue
             if (stops.some(s => (s.position.x - x) ** 2 + (s.position.z - z) ** 2 < 55 ** 2)) continue
-            if (nearby.some(p => (p.x - x) ** 2 + (p.z - z) ** 2 < p.clearance)) continue
+            if (nearby.some(leg => (leg.x - x) ** 2 + (leg.z - z) ** 2 <
+              (kind === 'garden' ? leg.gardenClearance : leg.clearance))) continue
             const n = seedAt(x, z)
+            if (decorate && distance <= fixtureRange) fixtures.push({ site: p, distance, seed: n })
+            if (!tree) continue
             const palm = p.setback < 2 || n % 10 < 7
             plant(x, z, palm, (palm ? 0.82 : 0.67) + (n % 39) * 0.006, n, p)
           }
         }
+      if (fixtures.length) sidewalk ??= reducedSidewalk(world)
+      sidewalk?.update(fixtures)
+      sidewalk?.light()
     }
     for (const mesh of trees) {
       mesh.visible = mesh.count > 0

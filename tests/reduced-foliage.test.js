@@ -78,6 +78,37 @@ test('curb sites work without city batches and clear new stations and supports',
   reducedFoliage({ scene: new T.Scene() })(camera)
 })
 
+test('a drive keeps whole crowns and nearby lamps under load, then restores the survey', t => {
+  const { world, camera, trees, total } = fixture(t)
+  world.sightline = new T.Plane(new T.Vector3(0, 0, 1), -45)
+  world.scale = 3
+  const roads = [['secondary', false, [[-160, 0], [160, 0]]]]
+  const update = reducedFoliage(world, { roads, buildings: [] })
+  update(camera)
+  assert.equal(world.scene.getObjectByName('Reduced sidewalk'), undefined)
+  world.scale = 8
+  update(camera)
+  const block = world.scene.getObjectByName('Reduced sidewalk')
+  assert.ok(block.visible && total() > 0)
+  assert.ok(trees().every(tree => tree.material.clippingPlanes === null))
+  const batch = block.children[0].geometry
+  const all = batch.drawRange.count
+  const crowns = total()
+  update(camera, true)
+  assert.equal(total(), crowns)
+  assert.ok(block.visible && batch.drawRange.count > 0 && batch.drawRange.count < all)
+  update(camera)
+  assert.equal(batch.drawRange.count, all)
+  world.scale = 3
+  update(camera)
+  assert.ok(!block.visible)
+  world.scale = 8
+  update(camera)
+  assert.ok(block.visible)
+  update(null)
+  assert.ok(!block.visible)
+})
+
 test('hotel palms follow their planter and EverBank palms follow the stadium switch', t => {
   const scene = new T.Scene()
   addLandmarks(scene, splitDistricts)

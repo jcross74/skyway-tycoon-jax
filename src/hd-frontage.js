@@ -454,10 +454,15 @@ export function frontage(world, geo, compact = false) {
   const survey = roadSurvey(geo.roads)
   const tiles = districts(world.scene.userData.blocks)
   const material = shopMaterial(world.scene, compact)
-  // These shop windows belong to surveyed blocks. Use cutaway() below
-  // for the whole wall. The landmark clipping plane would slice a sign
-  // in half while leaving its building in view.
-  if (!compact) root.add(plaza(batch(), material))
+  if (!compact) {
+    // Plaza balconies follow the landmark's traffic cutaway. Keep the
+    // shared atlas and shaders, but leave ordinary shops on cutaway(g).
+    const arcade = material.clone()
+    arcade.onBeforeCompile = material.onBeforeCompile
+    arcade.customProgramCacheKey = material.customProgramCacheKey
+    arcade.clippingPlanes = [world.sightline]
+    root.add(plaza(batch(), arcade))
+  }
   const owners = new Map()
   const cache = new Set(),
     visible = new Set(),

@@ -182,6 +182,28 @@ test('slow frames shed the shadow pass without dropping the street texture or re
   assert.equal(w.renderer.shadowMap.enabled, true)
 })
 
+test('a slow night drive can shed street detail even while sunlight is off', () => {
+  const { w, view, camera } = fixture()
+  w.night = 1
+  view.update(camera)
+  assert.equal(w.sun.castShadow, false)
+  for (let i = 0; i < 80; i++) {
+    w.clock += 0.033
+    view.frame(i * 33)
+    view.update(camera)
+  }
+  // The same performance guard controls street furniture and daylight
+  // shadows. Sunrise must not re-enable either in a struggling close-up.
+  w.night = 0
+  view.update(camera)
+  assert.equal(w.sun.castShadow, false)
+  w.scale = 1
+  view.update(camera)
+  w.scale = 10
+  view.update(camera)
+  assert.equal(w.sun.castShadow, true)
+})
+
 test('a moving local view retains nearby piers and restores the entire network on rebuild and zoom out', () => {
   const mesh = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshLambertMaterial(), 100)
   for (let i = 0; i < 100; i++) mesh.setMatrixAt(i, new T.Matrix4().makeTranslation(i * 100, 0, 0))

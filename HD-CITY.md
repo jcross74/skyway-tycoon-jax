@@ -10,9 +10,13 @@ Reduced close-ups use the same building footprints, window heights and curved gl
 
 The nearest cars keep the Blender bodies, seats, drivers and turning wheels. Reduced graphics draws the outward-facing glass once. At middle distances, each model uses a single instanced mesh with a separate mask for window reflections. The mesh changes in place when switching graphics settings, preserving the position, paint and brake state of each car. The overview keeps its original fleet.
 
-Nearby sabal palms and live oaks use two instanced batches. At 4 pixels per unit and on the Acosta crossing, up to two trains use `skyway-compact.glb`. Each coach takes two draws, one for the body and interior and one for glass and cab markings. Passengers render separately. The windows and the St. Johns reflect the same Jacksonville panorama. A 256 × 256 wave texture distorts the river reflection. This skips the extra camera pass, so passing boats and cars don’t appear in the reflection.
+Nearby sabal palms and live oaks use two instanced batches. The compact palm uses the same fan pattern as the close-up model, painted into the existing 768 × 768 tree atlas. The overhead camera sees 24 fronds on each palm. The palm and oak stay at 128 and 170 triangles respectively.
 
-Daytime close-ups reuse a cached 1024 × 1024 shadow map. If at least 36 of 72 consecutive moving frames take longer than 21 ms, the game drops those shadows for the rest of the close-up. Lighting and textures stay on. Zooming out and back in gives shadows another try.
+At 5 pixels per unit the camera picks up benches, grates, hydrants, planting beds, lamps and traffic signals at the same curb locations as full graphics. One draw covers up to 48 fixtures within 135 metres, capped at 5,200 triangles. A second draw adds contact shading and, after dark, the glow at each lamp and a pool of light on the pavement. Both draws disappear when the camera returns to the planning map.
+
+At 4 pixels per unit and on the Acosta crossing, up to two trains use `skyway-compact.glb`. Each coach takes two draws, one for the body and interior and one for glass and cab markings. Passengers render separately. The windows and the St. Johns reflect the same Jacksonville panorama. A 256 × 256 wave texture distorts the river reflection. This skips the extra camera pass, so passing boats and cars don’t appear in the reflection.
+
+Daytime close-ups reuse a cached 1024 × 1024 shadow map. The game measures moving frames both day and night. If at least 36 of 72 consecutive moving frames take longer than 21 ms, it drops the shadow pass and smaller sidewalk details for the rest of the close-up. Trees and nearby lamps and signals remain. Returning to the map resets the performance check.
 
 ## Asset sources
 

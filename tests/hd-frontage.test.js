@@ -67,13 +67,19 @@ test('street facades align to the road and respect cutaways independently of pas
   camera.position.set(34, 5, 28)
   camera.lookAt(32, 2, 0)
   const planner = { supportSite: supportSite(geo.roads, footprintIndex(geo.buildings)) }
-  const world = { scene, planner, clock: 0, scale: 24 }
+  const world = { scene, planner, clock: 0, scale: 24, sightline: new T.Plane() }
   const update = frontage(world, geo)
   update(camera)
   const mesh = scene.getObjectByName('Street elevations')
   const { position, shop } = mesh.geometry.attributes
   const shader = { ...T.ShaderLib.lambert, uniforms: {} }
   mesh.material.onBeforeCompile(shader)
+  const arcade = scene.getObjectByName('400 East Bay · Plaza arcade').material
+  assert.equal(arcade.clippingPlanes[0], world.sightline)
+  assert.equal(mesh.material.clippingPlanes, null)
+  const plazaShader = { ...T.ShaderLib.lambert, uniforms: {} }
+  arcade.onBeforeCompile(plazaShader)
+  assert.equal(plazaShader.uniforms.shopAtlas.value, shader.uniforms.shopAtlas.value)
   assert.equal(shader.uniforms.shopNight, scene.userData.windowLight)
   assert.equal(shader.uniforms.shopSky.value, scene.userData.cityReflection)
   assert.equal(shop.count, position.count)
@@ -97,7 +103,6 @@ test('street facades align to the road and respect cutaways independently of pas
   update(null)
   assert.equal(mesh.parent.visible, false)
 
-  world.sightline = new T.Plane()
   const reduced = frontage(world, geo, true)
   reduced(camera)
   const root = scene.getObjectByName('Reduced streetside shops')

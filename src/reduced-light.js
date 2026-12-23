@@ -189,7 +189,9 @@ export function reducedLight(w, geo) {
     preload,
     preloadShops,
     frame(now) {
-      if (budget && allowShadows && sun.castShadow) allowShadows = budget(now, w.clock)
+      // Night drives skip the sun's shadow pass but still draw the curb
+      // lights. Keep watching moving frames while those effects are live.
+      if (budget && allowShadows) allowShadows = budget(now, w.clock)
     },
     prepare() {
       if (reduced === w.low) return
@@ -225,7 +227,9 @@ export function reducedLight(w, geo) {
       shops?.(storefronts ? camera : null)
       const close = crossing || (next && w.scale * camera.zoom >= 4)
       if (close && !pending && w.trains?.length) preload()
-      trees?.(next || crossing ? camera : null)
+      // Reuse the frame-time guard for lights and curb decoration. Keep
+      // trees and nearby poles when the smaller fixtures are too costly.
+      trees?.(next || crossing ? camera : null, !!budget && !allowShadows)
       if (!next) {
         leave()
         if (crossing) {

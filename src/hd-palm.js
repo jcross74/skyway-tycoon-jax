@@ -15,6 +15,35 @@ export async function palmAtlas() {
     ctx.drawImage(bark, 0, i % 2 ? -103 : 0, 268, 103)
     ctx.restore()
   }
+  paintFan(ctx)
+  const atlas = new CanvasTexture(canvas)
+  atlas.colorSpace = SRGBColorSpace
+  atlas.repeat.y = 2
+  atlas.anisotropy = 4
+  return atlas
+}
+
+// The alpha test is shared by the visible pass and Three's shadow pass.
+export function sunlight(shader) {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <opaque_fragment>',
+    `
+    #if NUM_DIR_LIGHTS > 0
+      if (vMapUv.x < .5) {
+        vec3 toSun = directionalLights[0].direction;
+        vec3 toEye = normalize(vViewPosition);
+        float through = pow(saturate(dot(-toSun, toEye)), 4.);
+        float vein = abs(dot(normal, toSun));
+        outgoingLight += diffuseColor.rgb * vec3(1., .85, .27)
+          * (.12 + through * 1.48) * (.51 + .49 * vein) * (1. - dusk);
+      }
+    #endif
+    #include <opaque_fragment>
+    `,
+  )
+}
+
+export function paintFan(ctx) {
   // Blades join at the base of the fan and split towards the tips.
   // A dark fold on one side of each blade picks up the transmitted sunlight.
   function stroke(x, y, endX, endY, width, color) {
@@ -45,29 +74,4 @@ export async function palmAtlas() {
     ctx.fill()
     stroke(256, mid + 5, x, y, 1.4, '#dce68485')
   }
-  const atlas = new CanvasTexture(canvas)
-  atlas.colorSpace = SRGBColorSpace
-  atlas.repeat.y = 2
-  atlas.anisotropy = 4
-  return atlas
-}
-
-// The alpha test is shared by the visible pass and Three's shadow pass.
-export function sunlight(shader) {
-  shader.fragmentShader = shader.fragmentShader.replace(
-    '#include <opaque_fragment>',
-    `
-    #if NUM_DIR_LIGHTS > 0
-      if (vMapUv.x < .5) {
-        vec3 toSun = directionalLights[0].direction;
-        vec3 toEye = normalize(vViewPosition);
-        float through = pow(saturate(dot(-toSun, toEye)), 4.);
-        float vein = abs(dot(normal, toSun));
-        outgoingLight += diffuseColor.rgb * vec3(1., .85, .27)
-          * (.12 + through * 1.48) * (.51 + .49 * vein) * (1. - dusk);
-      }
-    #endif
-    #include <opaque_fragment>
-    `,
-  )
 }
