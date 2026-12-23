@@ -38,8 +38,7 @@ export function eastBay(roads) {
 export const outerLane = roadWidths.primary * 0.23
 export const innerLane = -1.6
 
-// Build these paths once per map. The near street texture is repainted as
-// the camera moves, and both end junctions need to stay free of markings.
+// Build these paths once per map, keeping both end junctions clear.
 export function bayMarkings({ east, west }) {
   const divider = new Path2D(), arrows = new Path2D(), median = new Path2D()
   function point(line, x, offset) {

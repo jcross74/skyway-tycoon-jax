@@ -1,168 +1,84 @@
+import { addRoadMesh } from './road-mesh.js'
 import { CanvasTexture, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace } from 'three'
 import { bayMarkings, eastBay } from './east-bay.js'
 import { gatePlaza, hasGatePlaza } from './gate-plaza.js'
 
-// Redraw just the roads around the station at sidewalk scale. Sampling a citywide
-// texture up close would otherwise blur all the lane markings and curbs.
-export function streetDetail(scene, roads, widths) {
-  let extent, hadPlaza
-  let ctx, surface
-  const bay = eastBay(roads)
-  const markings = bay && bayMarkings(bay)
-  const groups = Object.keys(widths).map((key) => [
-    key,
-    roads
-      .filter(([type]) => type === key)
-      .map(([, bridge, points]) => {
-        let x0 = Infinity,
-          z0 = Infinity,
-          x1 = -Infinity,
-          z1 = -Infinity
-        for (const [x, z] of points) {
-          x0 = Math.min(x0, x)
-          z0 = Math.min(z0, z)
-          x1 = Math.max(x1, x)
-          z1 = Math.max(z1, z)
+export function groundRoads(roads, wet) {
+  // The modeled decks replace the survey's water-level lines. Keep the
+  // approaches and ramps on both banks, including partial highway links.
+  const visible = []
+  for (const line of roads) {
+    const [road, bridge, path] = line
+    if (!bridge || road !== 'motorway') {
+      visible.push(line)
+      continue
+    }
+    const a = path[0],
+      b = path.at(-1)
+    const x = (a[0] + b[0]) / 2,
+      z = (a[1] + b[1]) / 2
+    if (Math.hypot(x + 385, z - 394) <= 245 && wet(x, z)) continue
+    // Fuller Warren runs west to east. Clip its two carriageways at the
+    // shore instead of painting an extra highway below the elevated deck.
+    if (path.every(([,z]) => z >= 835 && z <= 1260) &&
+        Math.max(a[0],b[0]) > -1430 && Math.min(a[0],b[0]) < -445 &&
+        path.some(([x,z]) => x > -1430 && x < -445 && wet(x,z))) {
+      for (const [bank,side] of [[-1430,-1],[-445,1]]) {
+        const part = []
+        for (let i=0; i<path.length; i++) {
+          const [u,v] = path[i]
+          if (i) {
+            const [p,q] = path[i-1]
+            if ((u-bank)*(p-bank) < 0) part.push([bank,q+(v-q)*(bank-p)/(u-p)])
+          }
+          if ((u-bank)*side >= 0) part.push(path[i])
         }
-        return { points, bridge, x0, z0, x1, z1 }
-      }),
-  ])
-  function create(res) {
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = res
-    ctx = canvas.getContext('2d')
-    const map = new CanvasTexture(canvas)
-    map.colorSpace = SRGBColorSpace
-    map.anisotropy = res === 1024 ? 1 : 4
-    surface = new Mesh(
-      new PlaneGeometry(),
-      new MeshLambertMaterial({ map, transparent: true, depthWrite: false }),
-    )
-    surface.receiveShadow = true
-    surface.rotation.x = -Math.PI / 2
-    surface.position.set(Infinity, 0.08, Infinity)
-    scene.add(surface)
+        if (part.length >= 2) visible.push([road,bridge,part])
+      }
+    } else visible.push(line)
   }
-  return function update({ x, z, scale, low, streetPlan, trackState }) {
-    // The city texture alone loses the road beneath cars at close range.
-    // Keep a quarter-size tile for close-ups in low graphics mode.
-    const planning = streetPlan && scale >= 0.16 && scale < 1.38
-    if (!planning && scale < (low ? 3 : 1.38)) {
-      if (surface) surface.visible = false
-      return
-    }
-    const res = low ? 1024 : 2048
-    if (surface && ctx.canvas.width !== res) {
-      scene.remove(surface)
-      surface.material.map.dispose()
-      surface.material.dispose()
-      surface.geometry.dispose()
-      surface = null
-      extent = undefined
-    }
-    if (!surface) create(res)
-    surface.visible = true
-    let next = scale > 24 ? 159 : scale > 6 ? 422 : 1120
-    if (planning) {
-      // Keep the road markings crisp under the entire proposal. The map
-      // center can be under the briefing card, far from the route itself.
-      const xs = streetPlan.map(p => p.x), zs = streetPlan.map(p => p.z)
-      x = (Math.min(...xs) + Math.max(...xs)) / 2
-      z = (Math.min(...zs) + Math.max(...zs)) / 2
-      const radius = Math.max(...streetPlan.map(p => Math.hypot(p.x - x, p.z - z)))
-      next = Math.max(1800, Math.ceil(radius / 100) * 320)
-    }
-    const plaza = hasGatePlaza(trackState)
-    if (extent === next && hadPlaza === plaza && Math.hypot(surface.position.x - x, surface.position.z - z) < extent * 0.13) return
-    hadPlaza = plaza
-    extent = next
-    surface.scale.set(extent, extent, 1)
-    surface.position.set(x, 0.08, z)
-    const f = res / extent
-    ctx.setTransform(f, 0, 0, f, res / 2 - f * x, res / 2 - f * z)
-    const r = extent * 0.5
-    ctx.clearRect(x - r - 1, z - r - 1, extent + 2, extent + 2)
-    if (plaza && Math.abs(x - 2040) < r + 50 && Math.abs(z - 273) < r + 115) gatePlaza(ctx)
-    ctx.lineCap = ctx.lineJoin = 'round'
-    // Restrict crossings to junctions of three or more local street ends.
-    // Reuse the visible tile's survey points instead of indexing the whole metro.
-    const corners = new Map()
-    function approach([x, z], [u, v], width) {
-      const key = x + ',' + z
-      if (!corners.has(key)) corners.set(key, [])
-      corners.get(key).push({ x, z, dx: u - x, dz: v - z, width })
-    }
-    let bayPavement
-    const visible = groups.map(([key, lines]) => {
-      const path = new Path2D()
-      const local = ['minor', 'tertiary', 'secondary', 'primary'].includes(key)
-      for (const line of lines) {
-        if (line.x1 < x - r - 25 || line.x0 > x + r + 25 || line.z1 < z - r - 25 || line.z0 > z + r + 25)
-          continue
-        const { points } = line
-        const road = bay?.lines.has(points) ? (bayPavement ??= new Path2D()) : path
-        road.moveTo(...points[0])
-        for (let i = 1; i < points.length; i++) road.lineTo(...points[i])
-        if (local && road !== bayPavement && !line.bridge && points.length > 1) {
-          approach(points[0], points[1], widths[key])
-          approach(points.at(-1), points.at(-2), widths[key])
-        }
-      }
-      return [key, path]
-    })
-    function stroke(path, color, width, dash = []) {
-      ctx.setLineDash(dash)
-      ctx.strokeStyle = color
-      ctx.lineWidth = width
-      ctx.stroke(path)
-    }
-    if (bayPavement) visible.push(['primary', bayPavement])
-    for (const [key, path] of visible) stroke(path, '#efd7b1', widths[key] + 9)
-    if (scale > 6) {
-      ctx.lineCap = 'butt'
-      for (const [key, path] of visible) stroke(path, '#d3b799', widths[key] + 8.9, [0.18, 3.3])
-      ctx.lineCap = 'round'
-    }
-    for (const [key, path] of visible) stroke(path, '#fff3d6', widths[key] + 1.45)
-    for (const [key, path] of visible) {
-      const major = key === 'trunk' || key === 'motorway'
-      const width = widths[key]
-      if (key === 'rail') {
-        stroke(path, '#727d82', width)
-        stroke(path, '#bbb7a8', width + 2, [1.3, 2.5])
-        continue
-      }
-      stroke(path, major ? '#6f8993' : '#8fa4a7', width)
-      if (path === bayPavement) continue
-      stroke(path, major ? '#ffcf68' : '#fff4d6', major ? 0.85 : 0.54, major ? [8, 5] : [4, 4])
-    }
-    const crossings = new Path2D()
-    for (const junction of corners.values()) {
-      if (junction.length < 3) continue
-      const offset = Math.max(...junction.map((road) => road.width)) / 2 + 2.5
-      for (const { x, z, dx, dz, width } of junction) {
-        const span = Math.hypot(dx, dz)
-        if (span < 2 * offset + 8) continue
-        const half = width / 2 - 0.6
-        crossings.moveTo(x + (offset * dx + half * dz) / span, z + (offset * dz - half * dx) / span)
-        crossings.lineTo(x + (offset * dx - half * dz) / span, z + (offset * dz + half * dx) / span)
-      }
-    }
-    ctx.lineCap = 'butt'
-    stroke(crossings, '#fff4d6', 2.65, [0.86, 0.79])
-    if (bayPavement) paintMarkings(ctx, markings)
-    const fade = ctx.createRadialGradient(x, z, r * 0.69, x, z, r)
-    fade.addColorStop(0, '#fff')
-    fade.addColorStop(1, '#fff0')
-    ctx.globalCompositeOperation = 'destination-in'
-    ctx.fillStyle = fade
-    ctx.fillRect(x - r, z - r, extent, extent)
-    ctx.globalCompositeOperation = 'source-over'
-    surface.material.map.needsUpdate = true
+  return visible
+}
+
+// Only the custom arrows, landscaped median and station plaza need paint.
+// Each is drawn once in world coordinates, independent of the camera.
+function decal(scene, name, x, z, y, width, depth, density, paint) {
+  const canvas = document.createElement('canvas')
+  canvas.width = width*density
+  canvas.height = depth*density
+  const ctx = canvas.getContext('2d')
+  ctx.setTransform(density,0,0,density,canvas.width/2-density*x,canvas.height/2-density*z)
+  paint(ctx)
+  const map = new CanvasTexture(canvas)
+  map.colorSpace = SRGBColorSpace
+  map.anisotropy = 4
+  const mesh = new Mesh(new PlaneGeometry(width,depth),
+    new MeshLambertMaterial({map,transparent:true,depthWrite:false}))
+  mesh.name = name
+  mesh.receiveShadow = true
+  mesh.rotation.x = -Math.PI/2
+  mesh.position.set(x,y,z)
+  scene.add(mesh)
+  return mesh
+}
+
+export function streetDetail(scene, roads, widths) {
+  const bay = eastBay(roads)
+  const streets = addRoadMesh(scene, roads, widths, bay)
+  if (bay) decal(scene, 'East Bay arrows and median', 1880, 345, .106, 840, 240, 3,
+    ctx => paintMarkings(ctx,bayMarkings(bay)))
+  let plaza
+  return function update(w) {
+    // At a metro-wide zoom even a whole street fits inside one pixel.
+    // Use the filtered survey there to keep the distant grid from sparkling.
+    streets.visible = w.scale * w.renderer.getPixelRatio() >= .11 || w.follow === 'river' || !!w.fanShot
+    const open = hasGatePlaza(w.trackState)
+    if (open && !plaza) plaza = decal(scene,'Gate 1 plaza',2040,273,.024,110,224,8,gatePlaza)
+    if (plaza) plaza.visible = open
   }
 }
 
-function paintMarkings(ctx, {divider, arrows, median}) {
+export function paintMarkings(ctx, {divider, arrows, median}) {
   ctx.save()
   ctx.lineCap = 'butt'
   ctx.setLineDash([5, 5])

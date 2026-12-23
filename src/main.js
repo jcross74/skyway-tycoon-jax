@@ -248,10 +248,6 @@ async function start() {
   const locate = (id) => get(s, id) || proposals.find((p) => p.id === id)
   function quote() {
     u.quote = u.origin && u.end ? survey(s, u.origin, u.end, u.via, u.type, w.isWater, w.planner) : null
-    if (!briefing.active && w.streetPlan !== u.quote?.path) {
-      w.streetPlan = u.quote?.path
-      w.dirty = true
-    }
   }
   function render(full = true) {
     quote()

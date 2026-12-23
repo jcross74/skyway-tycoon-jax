@@ -97,7 +97,6 @@ export class BriefingCamera {
       follow: w.follow,
       platform: w.platform,
       regionMap: w.regionMap,
-      streetPlan: w.streetPlan,
       goal: w.goal,
       flightTime: w.flightTime,
     }
@@ -115,7 +114,6 @@ export class BriefingCamera {
     this.points = this.routes[index].points
     this.regional = this.routes[index].regional
     this.world.regionMap = false
-    this.world.streetPlan = null
     this.line.hide()
     if (!place) return
     const target = this.points.at(-1) ?? place
@@ -161,10 +159,7 @@ export class BriefingCamera {
         if (!this.marker.hidden) this.line.hide()
         return
       }
-      if (this.marker.hidden) {
-        this.line.show(w, this.area, this.points)
-        w.streetPlan = this.points
-      }
+      if (this.marker.hidden) this.line.show(w, this.area, this.points)
       const duration = this.regional ? 3.8 : 3.2
       this.line.draw(Math.min(1, (elapsed - this.path.duration) / duration))
       return
@@ -182,7 +177,6 @@ export class BriefingCamera {
     if (!this.original) return
     if (keepPosition) {
       this.world.regionMap = false
-      this.world.streetPlan = null
     } else {
       Object.assign(this.world, this.original)
       this.world.apply()

@@ -6,6 +6,7 @@ import { stations } from './locations.js'
 import { locate } from './game.js'
 import { waterAt } from './mapExtent.js'
 import { bayCutaway } from './streets.js'
+import { fixedStreets } from './fixed-streets.js'
 import { gatePlaza, hasGatePlaza } from './gate-plaza.js'
 import { roadWidths } from './road-widths.js'
 import { rotation, pitch, tileWidth, tileHeight, eastTiles, tiles, overview } from './mapTiles.js'
@@ -107,6 +108,8 @@ export class Fallback {
     this.renderer = { shadowMap: {} }
     this.network = new Group()
     this.bridges = addBridges(null, geo)
+    const streetWorker = () => new Worker(new URL('./fixed-streets.js', import.meta.url), { type:'module' })
+    this.paintStreets = fixedStreets(geo.roads, wet, typeof OffscreenCanvas === 'function' && streetWorker)
     this.paintBay = bayCutaway(geo.roads, roadWidths.primary)
     this.resize()
     this.home(true)
@@ -253,6 +256,7 @@ export class Fallback {
         c.drawImage(image, a, b, Math.round(right) - a, Math.round(bottom) - b)
       }
     }
+    this.paintStreets(this, origin)
     c.save()
     c.scale(this.dpr, this.dpr)
     if (this.scale >= 2 && Math.abs(this.x - 2040) < 580 && Math.abs(this.z - 273) < 580 && hasGatePlaza(this.trackState)) {

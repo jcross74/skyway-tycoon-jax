@@ -25,6 +25,8 @@ try {
     world.renderer.setPixelRatio(1)
     world.renderer.setClearColor(0)
     world.renderer.shadowMap.enabled = false
+    // The mask shader only sees the unit quad, not its street coordinates.
+    world.scene.getObjectByName('Jacksonville streets').visible = false
     world.scene.overrideMaterial = new ShaderMaterial({
       side: DoubleSide,
       vertexShader: `

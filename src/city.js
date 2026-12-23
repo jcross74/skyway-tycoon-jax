@@ -1,6 +1,6 @@
 import { terrainBounds, waterAt } from './mapExtent.js'
 import * as T from 'three'
-import { streetDetail } from './streets.js'
+import { streetDetail, groundRoads as filterRoads } from './streets.js'
 import { roadWidths as roads } from './road-widths.js'
 import { addLandmarks, palmCrown } from './landmarks.js'
 import { addBridges } from './bridges.js'
@@ -129,16 +129,7 @@ function terrain(scene, geo, res) {
     ctx.setLineDash([])
   }
   ctx.lineCap = 'round'
-  // Leave the water beneath the Acosta spans clear for the reflections.
-  // Overpasses elsewhere still need the painted road if there is no 3D deck.
-  const groundRoads = geo.roads.filter(([road, bridge, path]) => {
-    if (!bridge || road !== 'motorway') return true
-    const a = path[0],
-      b = path.at(-1)
-    const x = (a[0] + b[0]) / 2,
-      z = (a[1] + b[1]) / 2
-    return Math.hypot(x + 385, z - 394) > 245 || !wet(x, z)
-  })
+  const groundRoads = filterRoads(geo.roads, wet)
   const ordered = Object.keys(roads).map((c) => [c, groundRoads.filter(([r]) => c === r)])
   for (const [key, lines] of ordered) {
     ctx.beginPath()
@@ -149,24 +140,12 @@ function terrain(scene, geo, res) {
     }
     mask.lineWidth = roads[key] + 12
     mask.stroke()
-    ctx.lineWidth = roads[key] + (key === 'minor' ? 9 : 8)
-    ctx.strokeStyle = key === 'rail' ? '#ceb998' : '#ffe9c2'
-    ctx.stroke()
-  }
-  for (const [key, lines] of ordered) {
-    ctx.beginPath()
-    for (const [, , l] of lines) line(ctx, l)
+    // Only a distant hint of the grid belongs in the low-resolution terrain.
+    // Inset this stroke so its filtered edges never bleed past the curbs.
     const major = ['motorway', 'trunk'].includes(key)
-    ctx.lineWidth = roads[key]
-    ctx.strokeStyle = key === 'rail' ? '#596b72' : major ? '#829ca4' : '#a0b4b1'
+    ctx.lineWidth = roads[key] - (major ? 2 : 0)
+    ctx.strokeStyle = key === 'rail' ? '#727d82' : major ? '#6f8993' : '#8fa4a7'
     ctx.stroke()
-    if (key !== 'minor') {
-      ctx.setLineDash(key === 'rail' ? [3, 5] : [12, 10])
-      ctx.lineWidth = key === 'rail' ? 7 : 1.7
-      ctx.strokeStyle = key === 'rail' ? '#dbd6c0' : major ? '#fbf3ce' : '#f7f5e7'
-      ctx.stroke()
-      ctx.setLineDash([])
-    }
   }
   for (const [, points] of geo.buildings) {
     mask.beginPath()
