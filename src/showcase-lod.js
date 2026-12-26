@@ -4,11 +4,12 @@ import { BufferGeometry, Color, Float32BufferAttribute, MathUtils, Uint8BufferAt
 // Use the same dimensions, roof stations and axle offsets as the Blender mesh.
 export function distantCar(dims, compact = false) {
   const { name, length, width, height, axle, radius, track, front, belt, cabin, base } = dims
-  const pickup = name === 'PickupPaint'
-  const utility = name === 'UtilityPaint',
-    sport = name === 'SportPaint'
+  const pickup = ['PickupPaint', 'VoltPaint', 'TrailPaint'].includes(name)
+  const utility = ['UtilityPaint', 'SummitPaint', 'CrossPaint'].includes(name),
+    sport = name === 'SportPaint' || name === 'GTPaint'
   const tall = pickup || utility
-  const sunroof = utility || name === 'SedanPaint'
+  const darkRoof = name === 'UtilityPaint' || name === 'CrossPaint'
+  const sunroof = utility || name === 'SedanPaint' || name === 'GTPaint'
   const [back, rearPost, frontPost, windshield] = cabin
   const tail = front - length
   const positions = [],
@@ -138,7 +139,7 @@ export function distantCar(dims, compact = false) {
         } else if (k === 7 && sunroof && x > rearPost && x < frontPost) {
           const u = split(a, 7, 0.35),
             v = split(b, 7, 0.35)
-          quad(a[7], b[7], v, u, paint, flip)
+          quad(a[7], b[7], v, u, darkRoof ? rubber : paint, flip)
           quad(u, v, b[8], a[8], screenTint, flip)
         } else quad(a[k], b[k], b[k + 1], a[k + 1], tint, flip)
       })
@@ -195,79 +196,59 @@ export function distantCar(dims, compact = false) {
           sign === end,
         )
       }
-      if (!compact) {
-        if (end > 0) face(0, width * 0.24, base + 0.18, belt - 0.24, rubber)
-        face(
-          width * 0.24,
-          width * 0.39,
-          belt - (pickup ? 0.55 : 0.31),
-          belt - (pickup ? 0.21 : 0.19),
-          end > 0 ? 0xfff9ee : 0xd81018,
-        )
-      } else {
-        // Match the fascia and light signatures in showcase-cars.py.
-        const edge = width / 2 - (pickup ? 0.085 : 0.155)
-        if (end > 0) {
-          if (pickup) {
-            face(0, 0.66, 0.5, 1.1, chrome)
-            face(0, 0.62, 0.54, 1.06, rubber, 0.017)
-            face(0.66, edge, 0.56, 1.08, led)
-            face(0.66, edge - 0.048, 0.63, 1.02, 0x517089, 0.017)
-            face(0, edge, 0.793, 0.877, chrome, 0.022)
-            face(0, edge, 0.38, 0.5, rim)
-          } else {
-            const y = utility ? 0.713 : 0.55,
-              slope = sport ? 0.055 : 0.082
-            const inner = sport ? 0.583 : utility ? 0.476 : 0.517
-            face(
-              0,
-              sport ? 0.57 : utility ? 0.66 : 0.55,
-              0.41,
-              y + 0.134,
-              rubber,
-              0.012,
-              0,
-              utility ? 0.24 : 0.084,
-            )
-            face(0, 0.68, base + 0.045, base + 0.17, rubber, 0.012, 0, 0.13)
-            face(inner, edge, y, y + 0.128, 0x31485c, 0.016, slope)
-            face(inner, edge, y + 0.046, y + 0.107, led, 0.021, slope)
-          }
-          for (const y of pickup ? [0.65, 0.95] : [0.48, 0.615]) face(0, 0.43, y, y + 0.021, 0x617182, 0.021)
+      // Keep the East Bay light signatures readable when the detailed
+      // lenses, grill inserts and badges collapse to one opaque draw.
+      const corner = width / 2 - (pickup ? 0.085 : 0.155)
+      if (end > 0) {
+        face(0, corner * 0.78, base + 0.04, base + 0.17, rubber, 0.012, 0, 0.1)
+        if (name === 'VoltPaint') {
+          face(0, corner, 0.98, 1.035, led)
+          face(0.51, 0.66, 0.68, 1.11, led, 0.016)
+          face(0.54, 0.63, 0.725, 1.065, rubber, 0.021)
+        } else if (name === 'SummitPaint') {
+          face(0, 0.56, 0.68, 1.06, chrome)
+          for (let i = 0; i < 4; i++)
+            face(Math.max(0, i * 0.155 - 0.055), i * 0.155 + 0.055, 0.705, 1.035, rubber, 0.017)
+          face(0.58, corner, 0.81, 1.02, led)
+        } else if (name === 'PickupPaint') {
+          face(0, 0.66, 0.5, 1.1, chrome)
+          face(0, 0.62, 0.54, 1.06, rubber, 0.017)
+          face(0.66, corner, 0.56, 1.08, led)
+          face(0.66, corner - 0.048, 0.63, 1.02, 0x517089, 0.017)
+          face(0, corner, 0.793, 0.877, chrome, 0.022)
+        } else if (name === 'TrailPaint') {
+          face(0, 0.68, 0.49, 1.04, rubber, 0.012, 0, 0.17)
+          face(0.57, corner, 0.9, 1.03, led, 0.017, 0.05)
+          face(0.67, corner, 0.59, 0.84, rubber)
         } else {
-          face(0, edge, base + 0.03, base + 0.13, pickup ? chrome : rubber)
-          const plate = pickup ? 0.469 : utility ? 0.589 : 0.387
-          face(0, 0.208, plate - 0.104, plate + 0.104, rubber, 0.017)
-          face(0, 0.171, plate - 0.079, plate + 0.079, 0xb9c5c3, 0.023)
-          if (sport) {
-            face(0, edge, 0.561, 0.867, rubber)
-            for (const u of [0.426, 0.568, 0.71]) face(u, u + 0.085, 0.6, 0.825, red, 0.02)
-          } else if (pickup) {
-            face(0.711, edge, 0.6, 1.23, red)
-            face(0.74, edge - 0.061, 0.817, 0.965, chrome, 0.021)
-            face(0, 0.159, 1.107, 1.207, rubber)
+          const y = utility ? 0.825 : 0.59
+          const inner = sport ? 0.53 : utility ? 0.445 : 0.39
+          if (name === 'GTPaint' || name === 'CrossPaint') {
+            face(0, 0.61, base + 0.12, y - 0.12, rubber, 0.012, 0, 0.076)
           } else {
-            const y = utility ? 0.923 : 0.718
-            face(0.334, edge, y, y + 0.126, red, 0.014, 0.041)
-            face(0.432, edge - 0.09, y + 0.024, y + 0.06, rim, 0.021, 0.022)
+            face(0, inner + 0.065, base + 0.17, y + 0.107, rubber, 0.012, 0, -0.025)
           }
+          face(inner, corner, y, y + 0.128, 0x31485c, 0.016, 0.045)
+          face(inner, corner, y + 0.046, y + 0.107, led, 0.021, 0.045)
+          if (utility) face(corner - 0.065, corner, y - 0.25, y + 0.1, led, 0.024)
+          if (name === 'SedanPaint') face(0, inner, y + 0.065, y + 0.106, led)
         }
-        const badge =
-          end > 0
-            ? pickup
-              ? 0.826
-              : utility
-                ? 0.81
-                : 0.56
-            : pickup
-              ? 0.899
-              : utility
-                ? 0.852
-                : sport
-                  ? 0.718
-                  : 0.669
-        face(0, pickup ? 0.131 : 0.078, badge - 0.053, badge + 0.053, chrome, 0.027)
-        face(0, pickup ? 0.107 : 0.043, badge - 0.028, badge + 0.028, 0x1b354d, 0.036)
+      } else {
+        face(0, corner, base + 0.03, base + 0.13, pickup ? chrome : rubber)
+        const plate = pickup ? 0.469 : utility ? 0.589 : 0.387
+        face(0, 0.208, plate - 0.104, plate + 0.104, rubber, 0.017)
+        face(0, 0.171, plate - 0.079, plate + 0.079, 0xb9c5c3, 0.023)
+        if (name === 'SportPaint') {
+          face(0, corner, 0.561, 0.867, rubber)
+          for (const u of [0.426, 0.568, 0.71]) face(u, u + 0.085, 0.6, 0.825, red, 0.02)
+        } else if (pickup && name !== 'VoltPaint') {
+          face(corner - 0.18, corner, 0.6, belt - 0.046, red)
+          face(corner - 0.15, corner - 0.061, 0.817, 0.965, chrome, 0.021)
+        } else {
+          const wrap = ['GTPaint', 'CrossPaint', 'VoltPaint', 'SummitPaint'].includes(name)
+          face(wrap ? 0 : 0.37, corner, belt - 0.18, belt - 0.09, red, 0.014, 0.025)
+          if (!wrap) face(0.43, corner - 0.09, belt - 0.156, belt - 0.121, rim, 0.021)
+        }
       }
 
       // A dark annulus keeps the tyre readable even at a few pixels across.

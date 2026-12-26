@@ -35,11 +35,20 @@ export function enamelLights(world, geometries, type) {
     g.setAttribute('lamps', glow)
   }
   const mat = new MeshLambertMaterial({ vertexColors: true })
+  if (type === 'road') mat.defines = { ...mat.defines, ROAD_PAINT: 1 }
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.evening = world.scene.userData.windowLight
     shader.vertexShader =
       'attribute vec3 lamps; varying vec3 lightTint;\n' +
-      shader.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nlightTint = lamps;')
+      shader.vertexShader.replace(
+        '#include <color_vertex>',
+        `#include <color_vertex>
+        #if defined(ROAD_PAINT) && defined(USE_INSTANCING_COLOR)
+          // Map cars reserve pure white for paint. Lenses, glass and tyres stay neutral.
+          if (min(color.r, min(color.g, color.b)) < .999) vColor.rgb = color.rgb;
+        #endif
+        lightTint = lamps;`,
+      )
     shader.fragmentShader =
       'uniform float evening; varying vec3 lightTint;\n' +
       shader.fragmentShader.replace(
@@ -61,10 +70,13 @@ export function platformPaint(world) {
     shader.uniforms.evening = data.windowLight
     shader.vertexShader =
       'varying vec3 deck;\n' +
-      shader.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
+      shader.vertexShader.replace(
+        '#include <color_vertex>',
+        `#include <color_vertex>
         deck = position;
         deck.z -= sign(deck.z) * ${trackOffset};
-        if (deck.y > 23.) deck.y = 23. + (deck.y - 23.) / ${railScale};`)
+        if (deck.y > 23.) deck.y = 23. + (deck.y - 23.) / ${railScale};`,
+      )
     shader.fragmentShader =
       'uniform float evening; varying vec3 deck;\n' +
       shader.fragmentShader.replace(

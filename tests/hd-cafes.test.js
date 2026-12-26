@@ -9,15 +9,15 @@ import { streetSites } from '../src/hd-street-sites.js'
 
 test('East Bay terraces face diners toward their tables and preserve sidewalk and door clearance', () => {
   const geo = JSON.parse(readFileSync(new URL('../public/geo.json', import.meta.url)))
-  const buildings = geo.buildings.filter(([, r]) => r.some(([x, z]) => x === 798 && z === 2))
+  const buildings = geo.buildings.filter(([, r]) => r.some(([x, z]) => x === 557 && z === -57))
   const scene = new T.Scene()
   cityBlocks(scene, { buildings }, () => false, [], new T.MeshLambertMaterial())
   const w = { scene }
   const { street, span } = streetSites(w, geo)
-  const fixtures = street(Math.floor(820 / span), 0)
+  const fixtures = street(Math.floor(565 / span), -1)
   const update = cafes(w, geo, furniture())
   const camera = new T.PerspectiveCamera()
-  camera.position.set(841, 4, 18)
+  camera.position.set(566, 4, -47)
   update(camera)
   scene.updateMatrixWorld()
   const tables = scene.getObjectByName('Tables'),
@@ -45,8 +45,8 @@ test('East Bay terraces face diners toward their tables and preserve sidewalk an
           corner.z *= depth
           corner.applyMatrix4(matrix)
           assert.ok(corner.z > 0.5, 'clear of window piers')
-          for (const door of [1.5, 4.5, 10.5])
-            assert.ok(Math.abs(corner.x - (door * Math.hypot(63, 16)) / 12) > 1.3, 'clear of entrances')
+          for (const door of [1.5, 4.5])
+            assert.ok(Math.abs(corner.x - (door * Math.hypot(31, 7)) / 6) > 1.3, 'clear of entrances')
           corner.applyMatrix4(group.matrixWorld)
           const distance = ((corner.x - 1026) * 119 - (corner.z - 71) * 484) / Math.hypot(119, 484)
           assert.ok(distance > 8 + 1.04 + 0.65, 'clear sidewalk walking lane')

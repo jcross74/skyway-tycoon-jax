@@ -31,6 +31,7 @@ function finishesFor(city) {
     vertexColors: true,
     metalness: 0.33,
     roughness: 0.28,
+    side: T.DoubleSide,
     clearcoat: 0.93,
     clearcoatRoughness: 0.12,
   })
@@ -208,7 +209,7 @@ export function cityCars(w, pools, parked, assets) {
       glass: batch(name + ' windows', part(name + 'Glass'), material.glass, maxNear),
       seats: batch(
         name + ' cabin',
-        cabinGeometry(dims, assets.getObjectByName(name + 'Driver')),
+        cabinGeometry(dims, assets.getObjectByName(dims.pose + 'Driver')),
         material.seats,
         maxNear,
       ),
@@ -230,7 +231,7 @@ export function cityCars(w, pools, parked, assets) {
     const family = models[families[type]]
     const scale = trafficScale(families[type])
     const color = new T.Color(tint)
-    for (const car of cars) traffic.push({ car, family, color, scale })
+    for (const car of cars) traffic.push({ car, family, color: car.paint ?? color, scale })
   })
   for (const car of parked)
     traffic.push({
@@ -282,11 +283,11 @@ export function cityCars(w, pools, parked, assets) {
       if (lens) {
         bounds.center.set(car.x, car.y, car.z)
         item.distance = bounds.center.distanceToSquared(lens.position)
-        // River reflections repeat this draw. Cull the foggy far bank first,
-        // then omit cars whose full length would project to under ten pixels.
+        // River reflections repeat this draw. Skip distant lot details
+        // sooner than moving traffic, which is visible at smaller sizes.
         if (item.distance > 500 ** 2 || !frustum.intersectsSphere(bounds)) continue
         const span = focal * item.family.length * item.scale
-        if (item.distance > (span / 10) ** 2) continue
+        if (item.distance > (span / (item.parked ? 16 : 10)) ** 2) continue
         item.close = item.distance < Math.min(125, span / (w.low ? 85 : 65)) ** 2
       } else {
         const p = w.screen(car, car.y)

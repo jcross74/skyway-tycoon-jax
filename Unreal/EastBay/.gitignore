@@ -1,0 +1,15 @@
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+*.blend1
+Art/Export/
+
+__pycache__/
+
+# Keep the purchased asset derivatives and local captures out of source control.
+Content/
+Previews/Fleet.jpg
+Previews/*.png
+Previews/*.mp4
+Previews/thumbs/

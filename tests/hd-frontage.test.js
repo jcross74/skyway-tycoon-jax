@@ -3,7 +3,9 @@ import test from 'node:test'
 import * as T from 'three'
 import { cityBlocks } from '../src/city.js'
 import { frontage } from '../src/hd-frontage.js'
-import { pane, sign } from '../src/hd-shopfronts.js'
+import { cinco, lofts, civic, pane, sign } from '../src/hd-shopfronts.js'
+import { onBayStreet } from '../src/bay-parcels.js'
+import { geo as jacksonville } from './shoreline.js'
 import { supportSite } from '../src/support-site.js'
 import { footprintIndex } from '../src/footprints.js'
 
@@ -28,6 +30,43 @@ function canvas() {
   }
   return { getContext: () => c }
 }
+
+test('both modes reserve Bay for verified addresses and keep shops off 501', t => {
+  const previous = globalThis.document
+  globalThis.document = { createElement: canvas }
+  t.after(() => {
+    if (previous) globalThis.document = previous
+    else delete globalThis.document
+  })
+  for (const point of [[-1100, -400], [-103, -231], [12, -140], [456, -90], [1850, 337]])
+    assert.ok(onBayStreet(...point))
+  assert.equal(onBayStreet(560, -180), false)
+  const geo = {
+    roads: jacksonville.roads,
+    buildings: jacksonville.buildings.filter(([, ring]) =>
+      ring.some(([x, z]) => (x === 557 && z === -57) || (x === 798 && z === 2))),
+  }
+  for (const reduced of [false, true]) {
+    const scene = new T.Scene()
+    scene.userData.windowLight = { value: 0 }
+    scene.userData.cityReflection = new T.Texture()
+    cityBlocks(scene, geo, () => false, [], new T.MeshLambertMaterial())
+    const update = frontage({ scene, sightline: new T.Plane() }, geo, reduced)
+    const camera = new T.PerspectiveCamera(70, 1.8, 0.1, 1400)
+    for (const [x, z, expected] of [[572, -54, [cinco, lofts]], [830, 10, [civic]]]) {
+      camera.position.set(x, 5, z + 31)
+      camera.lookAt(x, 3, z)
+      update(camera)
+      const signs = new Set()
+      scene.traverseVisible(mesh => {
+        if (mesh.name !== 'Street elevations') return
+        const { shop } = mesh.geometry.attributes
+        for (let i = 0; i < shop.count; i++) if (shop.getZ(i) === sign) signs.add(shop.getW(i))
+      })
+      assert.deepEqual([...signs], expected)
+    }
+  }
+})
 
 test('street facades align to the road and respect cutaways independently of passenger rendering', (t) => {
   const previous = globalThis.document
@@ -112,6 +151,9 @@ test('street facades align to the road and respect cutaways independently of pas
   assert.equal(close.material.clippingPlanes, null)
   const compact = { ...T.ShaderLib.lambert, uniforms: {} }
   close.material.onBeforeCompile(compact)
+  assert.notEqual(close.material.customProgramCacheKey(), mesh.material.customProgramCacheKey())
+  assert.ok('COMPACT_SHOPS' in close.material.defines)
+  assert.ok(!mesh.material.defines?.COMPACT_SHOPS)
   assert.equal(compact.uniforms.shopAtlas.value.image.width, 1024)
   assert.equal(compact.uniforms.shopSky.value, scene.userData.cityReflection)
   const trim = close.geometry.attributes.shop

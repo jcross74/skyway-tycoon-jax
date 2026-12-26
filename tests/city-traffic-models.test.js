@@ -2,16 +2,17 @@ import { readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { fleetLoader } from '../src/showcase-cabins.js'
 import { cityCars } from '../src/city-traffic-models.js'
 import { parkingOverview } from '../src/city-traffic-parking.js'
 import { families, mapCar, trafficScale } from '../src/city-traffic-map.js'
 import { enamelLights } from '../src/vehicleLights.js'
 import { addTraffic } from '../src/cars.js'
+import { finishes, profiles } from '../src/fleet-data.js'
 
 const bytes = await readFile(new URL('../public/acosta-cars.glb', import.meta.url))
 async function street(cars, parked = [], low = false) {
-  const { scene } = await new GLTFLoader().parseAsync(
+  const { scene } = await fleetLoader().parseAsync(
     bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
     '',
   )
@@ -36,8 +37,45 @@ async function street(cars, parked = [], low = false) {
 
 const car = (x, z) => ({ visible: true, x, y: 1, z, yaw: 0.15, speed: 10 })
 
+test('nine instanced bodies each get the full paint palette without extra paint batches', () => {
+  const w = {
+    scene: new T.Scene(),
+    bridges: [],
+    scale: 0.36,
+    w: 1280,
+    h: 800,
+    screen: () => ({ x: 640, y: 400 }),
+    dirty: true,
+    clock: 0,
+  }
+  w.scene.userData.windowLight = { value: 0 }
+  const roads = Array.from({ length: 24 }, (_, i) => [
+    'primary',
+    false,
+    [
+      [-1700, i * 50 - 1200],
+      [500, i * 50 - 1200],
+    ],
+  ])
+  addTraffic(w, roads)
+  w.moveTraffic(0)
+  const batches = w.scene.children.filter((m) => m.isInstancedMesh && m.instanceColor)
+  assert.equal(Object.keys(profiles).length, 9)
+  assert.equal(batches.length, 9)
+  assert.equal(new Set(finishes).size, 18)
+  const tint = new T.Color()
+  for (const mesh of batches) {
+    const colors = new Set()
+    for (let i = 0; i < 18; i++) {
+      mesh.getColorAt(i, tint)
+      colors.add(tint.getHex())
+    }
+    assert.deepEqual(colors, new Set(finishes))
+  }
+})
+
 test('the small map profiles match the Blender footprints, paint and both lamp colors', async () => {
-  const { scene } = await new GLTFLoader().parseAsync(
+  const { scene } = await fleetLoader().parseAsync(
     bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
     '',
   )

@@ -72,9 +72,9 @@ export function treeGeometry(palm, variant, near, { overhead = false } = {}) {
       const age = i / 23
       const size = (3.7 + random() * 0.92) * (variant === 1 ? 0.86 : 1.0)
       const drop = age ** 1.22 * 5.75 - 3.04 + random() * 0.34
-      const reach = (0.37 + 0.64 * sin(0.24 + age * 2.82)) * size
+      const reach = (0.37 + 0.64 * sin(0.24 + age * 2.82)) * size * (overhead ? 1.13 : 1)
       const roll = (random() - 0.5) * 0.9
-      const wide = (0.97 + random() * 0.45) * (overhead ? 1.16 : 1)
+      const wide = (0.97 + random() * 0.45) * (overhead ? 1.31 : 1)
       const shade = (1.1 + random() * 0.31) * (1 - 0.48 * age) * (overhead ? 1.25 : 1)
       if (!near && !overhead && i % 4 === 0) continue
       // Spend the same 54 strips on a full crown. Only the six longest
@@ -142,7 +142,7 @@ export function treeGeometry(palm, variant, near, { overhead = false } = {}) {
           // branch tips. Lay the inner sprays over the canopy instead.
           if (drape) {
             pos.addScaledVector(along, width * (0.76 * t - 0.17))
-            pos.y = p.y + height * (0.26 + 0.43 * t)
+            pos.y = p.y + height * (0.16 + 0.54 * t)
             n.y = 1.5
           }
           const id = vertex(
@@ -183,7 +183,8 @@ export function treeGeometry(palm, variant, near, { overhead = false } = {}) {
             branch.z *= 0.56
             branch.y += 0.6
           }
-          tuft(branch, angle, size * 1.31, size * 0.99, shade, tile, overhead && k !== 0)
+          tuft(branch, angle, size * (overhead ? 1.46 : 1.31), size * (overhead ? 1.16 : 0.99),
+            shade, tile, overhead && k !== 0)
         }
       }
     }

@@ -1,17 +1,22 @@
 import { readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { fleetLoader } from '../src/showcase-cabins.js'
 import { distantCar } from '../src/showcase-lod.js'
+import { profiles } from '../src/fleet-data.js'
 
 test('Acosta traffic keeps the same footprint, wheel contact and paint across detail levels', async () => {
   const bytes = await readFile(new URL('../public/acosta-cars.glb', import.meta.url))
-  const { scene } = await new GLTFLoader().parseAsync(
+  assert.ok(bytes.length <= 1031144, 'stay within the original four-body download budget')
+  const { scene } = await fleetLoader().parseAsync(
     bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
     '',
   )
-  for (const type of ['Sedan', 'Sport', 'Utility', 'Pickup']) {
+  for (const type of Object.keys(profiles)) {
     const source = scene.getObjectByName(type + 'Paint')
+    const triangles = (name) => scene.getObjectByName(name).geometry.index.count / 3
+    const exterior = triangles(type + 'Paint') + triangles(type + 'Trim') + triangles(type + 'Glass')
+    assert.ok(exterior + 4 * triangles('Wheel') <= 11500, type)
     const g = distantCar(source.userData)
     const { position, normal, paintMask, color } = g.attributes
     assert.ok(g.index.count / 3 <= 1300, type)
@@ -27,12 +32,18 @@ test('Acosta traffic keeps the same footprint, wheel contact and paint across de
     const { min, max } = g.boundingBox
     const close = source.geometry.boundingBox
     assert.ok(Math.abs(min.x - close.min.x) < 0.04 && Math.abs(max.x - close.max.x) < 0.04, type)
-    assert.ok(Math.abs(max.y - close.max.y) < 0.05, type)
+    const roof = Math.max(
+      ...['Paint', 'Trim', 'Glass'].map(
+        (part) => scene.getObjectByName(type + part).geometry.boundingBox.max.y,
+      ),
+    )
+    assert.ok(Math.abs(max.y - roof) < 0.05, type)
     assert.ok(Math.abs(max.z - min.z - source.userData.width) < 0.04, type)
     assert.equal(min.y, 0)
     const contacts = []
     for (let i = 0; i < position.count; i++) {
-      if (position.getY(i) === 0) contacts.push(Math.sign(position.getX(i)) + ',' + Math.sign(position.getZ(i)))
+      if (position.getY(i) === 0)
+        contacts.push(Math.sign(position.getX(i)) + ',' + Math.sign(position.getZ(i)))
     }
     assert.equal(new Set(contacts).size, 4, type)
   }

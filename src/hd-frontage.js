@@ -13,8 +13,13 @@ import {
 import { roadSurvey } from './road-cost.js'
 import { updateGlass } from './hd-glazing.js'
 import { plaza } from './hd-plaza.js'
+import { churchwell, memorial, edgeMatches, onBayStreet, bayParcel } from './bay-parcels.js'
 import {
   shops,
+  tenants,
+  cinco,
+  lofts,
+  civic,
   shopMaterial,
   brick,
   stone,
@@ -169,10 +174,10 @@ function canopy({ quad }, a, b, high, reach, color, striped) {
   )
 }
 
-function retail(draw, width, count, h, seed, clearance) {
+function retail(draw, width, count, h, seed, clearance, leases) {
   const { trim, panel } = draw
   const bay = width / count
-  const face = seed % 3 ? 0xb78168 : 0xd9c9ae
+  const face = leases ? churchwell.wall : seed % 3 ? 0xb78168 : 0xd9c9ae
   const lip = Math.min(5.25, h - 0.18),
     high = lip - 1.09
   // Join recessed shops to the back of the existing sidewalk. These
@@ -191,7 +196,7 @@ function retail(draw, width, count, h, seed, clearance) {
       depth,
     )
   }
-  panel(0, width, 0.02, h, 0.04, face, seed % 3 ? brick : stone)
+  panel(0, width, 0.02, h, 0.04, face, leases || seed % 3 ? brick : stone)
   trim(0, width, lip, lip + 0.17, 0.02, 0.5, cream, 0, true)
   trim(0, width, lip - 0.13, lip, 0.05, 0.41, shadow, 0, true)
   trim(0, width, 0.02, 0.35, 0.03, 0.33, 0x5d5143, 0, true)
@@ -200,8 +205,8 @@ function retail(draw, width, count, h, seed, clearance) {
     const first = Math.round((n * count) / units),
       end = Math.round(((n + 1) * count) / units)
     const sequence = (seed + n * 5) % 16
-    const id = sequence < shops.length ? sequence : sequence - 8
-    const [, paint, cloth, interior] = shops[id]
+    const id = leases ? leases[n] : sequence < shops.length ? sequence : sequence - 8
+    const [, paint, cloth, interior] = tenants[id]
     const left = first * bay + 0.16,
       right = end * bay - 0.16,
       center = (left + right) / 2
@@ -239,7 +244,7 @@ function retail(draw, width, count, h, seed, clearance) {
         panel(x - half, x + half, 0.42, 0.45, 0.146, iron)
       } else {
         trim(a, b, 0.17, sill - 0.15, 0.08, 0.26, paint, 0, true)
-        if ((seed + n) % 5 !== 4)
+        if (leases ? id === cinco : (seed + n) % 5 !== 4)
           canopy(
             draw,
             a - 0.03,
@@ -265,8 +270,40 @@ function retail(draw, width, count, h, seed, clearance) {
   }
 }
 
+// 501 East Bay. Broad poured-concrete bands and rooftop planters replace
+// the random retail row. The former headquarters no longer hosts JSO.
+function civicWall({ panel, trim }, width, h, main) {
+  const base = 0xb9ae9a
+  panel(0, width, 0.04, h, 0.04, base, stone)
+  for (const y of [0.1, 4.03, 8.28, h - .46]) {
+    trim(0, width, y, y + .46, .03, .52, 0xd4c9b4, 0, true)
+    panel(0, width, y + .46, y + .57, .06, 0x52483f)
+  }
+  const panels = Math.ceil(width / 5.4)
+  for (let i = 1; i < panels; i++) {
+    const u = width * i / panels
+    panel(u - .04, u + .04, .18, h, .063, 0x62584f)
+    if (i % 2 === 0) {
+      trim(u - 2.7, u + 2.7, h, h + .56, -1.9, .07, 0xb2a893)
+      trim(u - 2.53, u + 2.53, h + .56, h + .99, -1.68, -.22, 0x486134)
+    }
+  }
+  if (!main) return
+  const mid = width * .5
+  trim(mid - 9, mid + 9, .1, 4.08, 0, .22, 0x383630)
+  for (let i = -4; i <= 4; i++) {
+    const u = mid + 1.92 * i
+    panel(u - .89, u + .89, .18, 3.73, .26, 0x405057, pane, 8)
+    if (Math.abs(i) < 2) trim(u - .036, u + .036, .21, 3.68, .26, .35, iron)
+  }
+  trim(mid - 9.58, mid + 9.58, 3.73, 4.75, .1, 1.67, 0xc3b59f)
+  panel(mid - 4, mid + 4, 3.81, 4.66, 1.69, cream, sign, civic)
+}
+
 function building(draw, block, survey, owners) {
   const { ring, eaves, height, floors, ribbon, x, z } = block
+  const site = bayParcel(x, z, ring)
+  const reserved = site || ring.some(([u, v]) => onBayStreet(u, v))
   let winding = 0
   for (let i = 0; i < ring.length; i++) {
     const [a, b] = ring[i],
@@ -295,16 +332,31 @@ function building(draw, block, survey, owners) {
     if (owners.has(edge) && owners.get(edge) !== block) continue
     owners.set(edge, block)
     draw.orient(a, b, width)
+    if (site === memorial) {
+      civicWall(draw, width, height, edgeMatches(site, a, b))
+      continue
+    }
     let clear = front
     for (let j = 0; j <= count && clear > 1.45; j++) {
       const u = Math.min(width - 0.63, Math.max(0.63, j * pitch))
       clear = Math.min(clear, setback(survey, a[0] + u * dx, a[1] + u * dz, dx, dz))
     }
-    const shop = flat && h >= 4.68 && count >= 2 && clear > 1.45 && clear < 16
-    if (shop) retail(draw, width, count, h, seed + i, clear)
-    // In reduced mode the window shader supplies the jambs, transoms
-    // and sill shadows above the shop. Only the silhouette needs depth.
+    const leases = site === churchwell && edgeMatches(site, a, b) ? [cinco, lofts] : null
+    const unknownBaySite = reserved || onBayStreet((a[0]+b[0])/2, (a[1]+b[1])/2)
+    const shop = (leases || !unknownBaySite) && flat && h >= 4.68 && count >= 2 && clear > 1.45 && clear < 16
+    if (shop) retail(draw, width, count, h, seed + i, clear, leases)
+    // Keep projecting sills where a rider can see them. The window
+    // shader supplies the jambs and transoms on the upper floors.
     if (draw.compact) {
+      for (let j = shop ? 1 : 0; j < Math.min(4, floors); j++) {
+        const sill = (j + (ribbon ? 0.141 : 0.187)) * h
+        if (ribbon) trim(0, width, sill - 0.19, sill, 0.01, 0.24, 0x718087, 0, true)
+        else for (let k = 0; k < count; k++) {
+          const bay = winding > 0 ? count - 1 - k : k
+          if (j === 0 && bay % 7 === 1) continue
+          trim((k + .185) * pitch, (k + .815) * pitch, sill - 0.17, sill, .018, .314, cream)
+        }
+      }
       if (flat) {
         trim(0, width, eaves - 0.46, eaves - 0.13, 0.01, 0.28, 0xb9ab95, 0, true)
         trim(0, width, eaves - 0.09, eaves + 0.46, -0.23, 0.47, cream)

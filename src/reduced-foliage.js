@@ -41,8 +41,21 @@ export function reducedFoliage(world, geo) {
   // Leaf normals already follow the outside of the crown, including the
   // reverse of each spray. Keep those normals on the shaded side too.
   material.onBeforeCompile = shader => {
-    const slot = '#include <normal_fragment_begin>'
-    shader.fragmentShader = shader.fragmentShader.replace(slot, slot + '\nnormal *= faceDirection;')
+    shader.uniforms.dusk = scene.userData.windowLight ?? { value: 0 }
+    // Borrow the sky fill from the street trees in full mode. Compute it
+    // on the existing vertices instead of adding a translucent leaf pass.
+    const varying = 'varying float skyFill;\n'
+    shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      float leaf = uv.y > .5 || uv.x < .5 ? 1. : 0.;
+      skyFill = leaf * clamp(normal.y * .42 + .67, .24, 1.);
+    `)
+    shader.fragmentShader = varying + 'uniform float dusk;\n' + shader.fragmentShader
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal *= faceDirection;')
+      .replace('#include <opaque_fragment>', `
+        outgoingLight += diffuseColor.rgb * vec3(.21,.31,.34) * skyFill * (1.-dusk*.85);
+        #include <opaque_fragment>
+      `)
   }
   const trees = [false, true].map(palm => {
     const mesh = new T.InstancedMesh(treeGeometry(palm, 0, false, { overhead: true }), material, 2048)

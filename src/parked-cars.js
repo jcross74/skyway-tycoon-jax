@@ -1,4 +1,4 @@
-const families = ['Sedan', 'Pickup', 'Utility', 'Sport', 'Utility', 'Sedan']
+const families = ['Sedan', 'Pickup', 'Utility', 'Sport', 'GT', 'Cross', 'Summit', 'Trail', 'Volt']
 
 // Capture the lot's coordinate frame while its landmark is being assembled.
 // Keep parked vehicles out of both the static roof survey and the simulation.

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>East Bay Street · Skyway Tycoon</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#fff7e4;background:#0a1b22;font:15px -apple-system,BlinkMacSystemFont,sans-serif;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+body{grid-template-columns:minmax(0,1fr)}
+header,footer{display:flex;align-items:center;padding:0 2.1vw;min-width:0}
+header{height:58px;gap:17px}
+strong{font-family:'Avenir Next Condensed','Arial Narrow',sans-serif;font-size:21px;letter-spacing:.02em;font-weight:850}
+header span{border-left:1px solid #496066;padding-left:18px;color:#abcbc8} header small{margin-left:auto;color:#88dace;text-transform:uppercase;font:bold 11px ui-monospace,monospace;letter-spacing:.13em}
+main{container-type:size;display:grid;place-items:center;background:#061014;position:relative;min-height:0}
+main>*{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+[hidden]{display:none!important}
+main>a img{display:block;width:100%;height:100%;object-fit:contain;cursor:zoom-in}
+footer{flex-direction:column;gap:12px;padding:11px 2vw 15px}
+#meta{display:flex;align-items:baseline;gap:15px;width:100%}
+#num{font:12px ui-monospace,monospace;color:#edb767}
+h1{font-size:16px;margin:0;letter-spacing:.005em}
+#lineup{width:min(100cqw,177.3956cqh);height:auto;aspect-ratio:2888/1628;margin:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:.14%;background:center/contain no-repeat url("Fleet.jpg?v=elbow")}
+#lineup button{display:flex;align-items:end;padding:0 0 3% 4%;text-align:left;font-size:clamp(12px,1.1vw,18px);font-weight:600;letter-spacing:.01em;text-shadow:0 1px 4px #00151b;background:linear-gradient(transparent 72%,#03131795);outline-offset:-2px}
+#lineup button:hover{outline:2px solid #ffbe58}
+#jump,#all{color:#ffbe58;font:inherit;font-size:13px}
+#jump:hover,#all:hover,#open:hover{text-decoration:underline}
+#open{margin-left:auto;text-decoration:none;color:#83d3c5;font-size:13px}
+#strip{display:flex;gap:6px;overflow:auto;width:100%;padding:3px;scrollbar-width:thin}
+button{padding:0;cursor:pointer;background:transparent;color:inherit;border:0}
+#strip button{position:relative;aspect-ratio:16/9;min-width:76px;flex:1}
+button img{display:block;width:100%;height:100%;object-fit:cover;opacity:.66}
+button:hover img,button[aria-current=true] img{opacity:1}
+button[aria-current=true]{outline:2px solid #ffbe58;outline-offset:1px}
+button:focus-visible{outline:2px solid #e6fbf6}
+#strip button:first-child:after{content:"▶";display:grid;place-items:center;position:absolute;inset:0;background:#02171a65;color:#fff;font-size:23px}
+@media(max-height:650px){header{height:40px}footer{gap:6px;padding:7px}#strip button{max-width:109px}}
+</style>
+<header><strong>SKYWAY TYCOON</strong><span>East Bay Street, Jacksonville</span><small>Unreal Engine 5.8</small></header>
+<main><video id="film" muted loop preload="metadata" controls playsinline poster="EastBay.png?v=elbow" src="EastBay-Drive.mp4?v=elbow"></video><a id="photo" hidden target="_blank"><img id="scene" alt=""></a><nav id="lineup" hidden aria-label="Vehicle close-ups"></nav></main>
+<footer><div id="meta" aria-live="polite"><span id="num"></span><h1 id="label"></h1><button id="all" hidden>All models</button><button id="jump" hidden>Play this shot</button><a id="open" target="_blank"></a></div><nav id="strip" aria-label="Street views"></nav></footer>
+<script>
+const shots=[
+ ['EastBay','The drive'],['Fleet','All nine models'],
+ ['Apex','Apex coupe',1],['Sedan','GT electric fastback',2],['Metro','Metro sedan',6],
+ ['Summit','Summit three-row SUV',5],['Crossover','Cross SUV',7],['Cove','Cove compact SUV',8],
+ ['Trail','Trail off-road pickup',3],['Pickup','Volt electric pickup',10],['Ridge','Ridge crew cab',9],
+ ['Westbound','Westbound on East Bay'],['EastBay','Skyway 102'],['Guideway','Opposite directions'],['Overview','Above the block'],['Coffee','Cowford Chophouse · 101 E Bay'],['Brownstones','Holmes Building · 105–113 E Bay'],['Records','The Albatross · 113 E Bay'],['Terraces','Bay Street Sports Grill · 119 E Bay'],['South','Bay and Ocean Lot · 112 E Bay']]
+const get=id=>document.getElementById(id)
+let current=0
+function selectView(i){
+ current=(i+shots.length)%shots.length
+ const [key,label,shot]=shots[current]
+ const movie=current===0
+ const path=(movie?'EastBay-Drive.mp4':key+(key==='Fleet'?'.jpg':'.png'))+'?v=elbow'
+ get('film').hidden=!movie
+ get('photo').hidden=movie||key==='Fleet'
+ get('lineup').hidden=key!=='Fleet'
+ get('all').hidden=key==='Fleet'
+ get('jump').hidden=shot===undefined
+ get('jump').onclick=()=>{
+   selectView(0)
+   get('film').currentTime=shot*66/24
+   get('film').focus()
+ }
+ if(movie)get('film').play().catch(()=>{})
+ else{
+   get('film').pause()
+   if(key!=='Fleet'){get('scene').src=path;get('scene').alt=label;get('photo').href=path}
+ }
+ get('label').textContent=label
+ get('num').textContent=String(current+1).padStart(2,'0')+' / '+shots.length
+ get('open').textContent=movie?'Open video ↗':key==='Fleet'?'Open full lineup ↗':'Open at 3200 × 1800 ↗'
+ get('open').href=path
+ Array.from(get('strip').children).forEach((b,j)=>b.setAttribute('aria-current',j===current))
+ get('strip').children[current].scrollIntoView({block:'nearest',inline:'nearest'})
+}
+get('all').onclick=()=>selectView(1)
+shots.forEach(([key,title,shot],i)=>{
+ if(shot!==undefined){
+   const tile=document.createElement('button')
+   tile.textContent=title
+   tile.onclick=()=>{selectView(i);get('jump').focus({preventScroll:true})}
+   get('lineup').append(tile)
+ }
+ let b=document.createElement('button')
+ b.title=title;b.setAttribute('aria-label',title)
+ b.innerHTML='<img alt="" src="thumbs/'+key+'.jpg?v=elbow">'
+ b.onclick=()=>selectView(i)
+ get('strip').append(b)
+})
+document.onkeydown=e=>{
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+ e.preventDefault(); selectView(current+(e.key==='ArrowLeft'?-1:1))
+ }else if(e.key==='Escape') selectView(0)
+}
+const start=shots.findIndex(([key])=>key.toLowerCase()===location.hash.slice(1).toLowerCase())
+selectView(Math.max(0,start))
+</script></html>

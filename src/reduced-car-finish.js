@@ -1,4 +1,4 @@
-import { MeshLambertMaterial } from 'three'
+import { DoubleSide, MeshLambertMaterial } from 'three'
 import { streetsideLight } from './hd-glazing.js'
 
 // The close fleet keeps the Blender bodywork, cabins and wheels. One lookup
@@ -30,8 +30,8 @@ const shade = /* glsl */ `
     float polished = mix(smoothstep(.09,.65,diffuseColor.b),1.,finish.x) * (1.-finish.y);
     if (polished > .0) {
       ray.y = ray.y*.43 + .11 + .12*(surfacePoint.z-.9);
-      vec3 sky = textureLod(carCity,equirectUv(normalize(ray)),2.1).rgb;
-      float fresnel = .12 + .62*edge*edge*edge;
+      vec3 sky = textureLod(carCity,equirectUv(normalize(ray)),1.6).rgb;
+      float fresnel = .15 + .66*edge*edge*edge;
       vec3 coat = sky*vec3(.82,.93,1.)*(1.-.94*dusk);
       // Skylight catches the shoulder above the darker rocker panel.
       float up = inverseTransformDirection(normal,viewMatrix).y;
@@ -47,8 +47,8 @@ const shade = /* glsl */ `
     outgoingLight += diffuseColor.rgb*finish.y*step(0.,finish.z)*(beam+brake);
   #else
     ray.y = .22*ray.y + .115 + .29*(surfacePoint.z-1.27);
-    vec3 sky = textureLod(carCity,equirectUv(normalize(ray)),1.15).rgb;
-    vec3 glass = sky * vec3(.51,.77,1.) * (1.-.93*dusk);
+    vec3 sky = textureLod(carCity,equirectUv(normalize(ray)),.72).rgb;
+    vec3 glass = sky * vec3(.59,.87,1.13) * (1.-.93*dusk);
     outgoingLight = vec3(.006,.017,.028) + (.36+.54*edge)*glass + shine;
     diffuseColor.a = finish.z < 0. ? .96 : .48+.48*edge*edge;
   #endif
@@ -61,6 +61,7 @@ export function reducedCarFinish(scene) {
     // From outside the car, only draw the near side of the glass. The
     // cabin and driver are already in the depth buffer behind it.
     const mat = new MeshLambertMaterial({ vertexColors: body, transparent: !body, depthWrite: body })
+    if (body) mat.side = DoubleSide
     if (body) mat.defines = { AUTOMOTIVE_PAINT: '' }
     mat.customProgramCacheKey = () => (body ? 'compactCarPaint' : 'compactCarGlass')
     mat.onBeforeCompile = (shader) => {

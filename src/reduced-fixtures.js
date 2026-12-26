@@ -181,45 +181,52 @@ function garden() {
   const { vertex, indices, ring, join, cap, finish } = fixture()
   let seed = 7602
   const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296
-  const center = vertex(0, 0.13, 0, 0x39291f)
+  // The open edge catches light. Under the overlapping crowns, darken
+  // the mulch and the first few centimetres of each blade together.
+  const center = vertex(0, 0.13, 0, 0x221a12)
   const rim = ring(20, t => vertex(
     (3.16 + random() * 0.31) * Math.sin(t), 0.027, (1.06 + random() * 0.36) * Math.cos(t),
-    0x684832, 0, 0.66 + random() * 0.68,
+    0x614834, 0, 0.44 + random() * 0.77,
   ))
   rim.forEach((v, i) => indices.push(center, v, rim[(i + 1) % rim.length]))
-  for (const [x, z, size] of [[-2.56, -0.51, 0.28], [-1.47, 0.78, 0.23], [1.36, 0.83, 0.31], [2.68, 0.32, 0.19]]) {
-    const base = ring(5, t => vertex(x + size * Math.sin(t), 0.052, z + size * 0.74 * Math.cos(t), 0x776653))
-    const top = ring(5, t => vertex(x + size * 0.65 * Math.sin(t), size * (0.6 + random() * 0.38),
-      z + size * 0.46 * Math.cos(t), 0xb9a88c))
+  for (const [x, z, size] of [[-2.87, -0.41, 0.34], [1.36, 0.89, 0.4]]) {
+    const base = ring(4, t => vertex(x + size * Math.sin(t + x), 0.042, z + size * 0.82 * Math.cos(t + x), 0x756050))
+    const top = ring(4, t => vertex(x + size * 0.65 * Math.sin(t + x), size * (0.6 + random() * 0.38),
+      z + size * 0.46 * Math.cos(t + x), 0xb9a88c))
     join(base, top)
     cap(top)
   }
-  // Fine, arched grass around three broad fans. Fold the palmetto along
-  // its midrib and darken the roots where the leaves overlap.
-  const greens = [0x91ab45, 0x518344, 0x78a049, 0x799046, 0x44825c, 0xadc458]
-  function plant(x, z, size, fan) {
-    for (let i = 0; i < (fan ? 8 : 6); i++) {
-      const t = 2.4 * i + random() * 0.38
+  // Two staggered rows. Broad outer leaves arch down over the next
+  // plant, while a lighter spray of narrow blades rises from its crown.
+  const greens = [0x5d913e, 0x437444, 0x7c9c43, 0x537832, 0x367452, 0x9eaf52]
+  for (let j = 0; j < 13; j++) {
+    const x = (j - 6) * 0.44, z = (j % 2 ? -1 : 1) * (0.31 + random() * 0.29)
+    const size = 0.9 + 0.32 * random() - 0.18 * (x / 2.64) ** 2
+    const phase = random() * tau
+    const root = vertex(x, 0.058, z, 0x1e311b)
+    for (let i = 0; i < 12; i++) {
+      const blade = i >= 7
+      const t = phase + i * 2.4 + random() * 0.29
       const dx = Math.sin(t), dz = Math.cos(t)
-      const length = size * (0.56 + random() * 0.38), height = size * (0.48 + random() * 0.46)
-      const width = (fan ? 0.136 : 0.078) * size
+      const length = size * ((blade ? 0.24 : 0.68) + random() * 0.35)
+      const height = size * ((blade ? 0.74 : 0.4) + random() * 0.34)
+      const width = size * ((blade ? 0.061 : 0.096) + random() * (blade ? 0.057 : 0.122))
+      const tint = greens[(i + j) % greens.length]
       const point = (u, v, w, gain) => vertex(
-        x + dx * u * length + dz * w * width, 0.087 + v * height,
-        z + dz * u * length - dx * w * width, greens[i % greens.length], 0, gain,
+        x + dx * u * length + dz * w * width, 0.058 + v * height,
+        z + dz * u * length - dx * w * width, tint, 0, gain,
       )
-      const root = point(0, 0, 0, 0.2)
-      const left = point(0.51, 0.83, -1, 0.73), right = point(0.51, 0.83, 1, 1.06)
-      const tip = point(1, 0.52 + random() * 0.36, 0, 1.23)
-      if (fan) {
-        const fold = point(0.515, 1, 0, 1.09)
-        indices.push(root, left, fold, left, tip, fold, root, fold, right, right, fold, tip)
-      } else indices.push(root, left, tip, root, tip, right)
+      if (blade) {
+        indices.push(point(0, 0, -1, 0.16), point(1, 1, 0, 1.45), point(0, 0, 1, 0.33))
+      } else {
+        const left = point(0.41, 0.8, -1, 0.58), right = point(0.56, 1, 1, 1.11)
+        const tip = point(1, 0.42 + random() * 0.4, Math.sin(t * 3) * 0.59, 1.27)
+        // Fold a few leaves lengthwise to break up the crosswise arches.
+        if (i % 3 === 0) indices.push(root, left, tip, root, tip, right)
+        else indices.push(root, left, right, left, tip, right)
+      }
     }
   }
-  for (let i = 0; i < 9; i++) plant((i - 4) * 0.655, i % 2 ? -0.49 : 0.42, 0.56 + random() * 0.32, false)
-  plant(-1.88, -0.05, 1.05, true)
-  plant(0.07, 0.24, 1.14, true)
-  plant(1.96, -0.13, 1.04, true)
   return finish()
 }
 

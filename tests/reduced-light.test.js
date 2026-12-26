@@ -161,6 +161,30 @@ test('static shadows only refresh for changed light or map coverage and turn off
   assert.equal(w.sun.castShadow, true)
 })
 
+test('the street lens reuses the small shadow texture and covers the full viewport after panning', () => {
+  const { w, view, camera } = fixture()
+  Object.assign(w, { camera, x: 0, z: 0, st: 0.6 })
+  Object.assign(camera, { left: -24, right: 24, bottom: -13, top: 13 })
+  view.update(camera)
+  const { shadow, target } = w.sun
+  assert.equal(shadow.mapSize.width, 1024)
+  assert.ok(shadow.camera.right < w.shadowAt.r)
+  assert.ok(shadow.camera.right > Math.hypot(camera.right, camera.top / w.st) + 24)
+  w.renderer.shadowMap.needsUpdate = false
+  w.x = 22
+  view.update(camera)
+  assert.equal(w.renderer.shadowMap.needsUpdate, false)
+  w.x = 26
+  view.update(camera)
+  assert.equal(w.renderer.shadowMap.needsUpdate, true)
+  assert.equal(target.position.x, w.x)
+  assert.equal(w.shadowAt.x, 0, 'the survey anchor should stay independent of the tighter view')
+  camera.zoom = .3
+  view.update(camera)
+  assert.equal(shadow.camera.right, w.shadowAt.r)
+  assert.equal(target.position.x, w.shadowAt.x)
+})
+
 test('slow frames shed the shadow pass without dropping the street texture or reacting to pauses', () => {
   const check = shadowBudget()
   for (let i = 0; i < 200; i++) assert.ok(check(i * 50, 0))

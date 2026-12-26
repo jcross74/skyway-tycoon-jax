@@ -44,6 +44,12 @@ export const glazing = /* glsl */ `
     vec3 hit=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
     ray.xz+=hit.xz*(.27/max(480.,length(hit.xz)));
     ray.y=ray.y*(isOrthographic?.12:.66)+min(h*.0034,.49)+.063;
+    #ifdef COMPACT_SHOPS
+      // Sample across the horizon, not a single strip of river. Tie
+      // parallax to the wall so the skyline stays put during a pan.
+      ray.xz+=tangent*(.29*sin(dot(hit.xz,vec2(n.z,-n.x))*.069)+.027*bow.x);
+      ray.y=.046+.21*uv.y+.018*(level-.5);
+    #endif
     vec3 panorama=textureLod(imageMap,equirectUv(normalize(ray)),2.3-2.15*detail).rgb;
     float side=1.-saturate(dot(n,view));
     float solar=saturate(dot(glintRay,facadeSun.xyz));

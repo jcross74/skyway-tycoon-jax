@@ -1,4 +1,4 @@
-import { glazing, curbside } from './showcase-shops.js'
+import { glazing } from './showcase-shops.js'
 import { signBatch } from './showcase-lettering.js'
 import { scenicCommuter } from './scenic-commuter.js'
 
@@ -11,7 +11,6 @@ const c = Math.cos(turn), s = Math.sin(turn)
 export function bayStreet({
   stone,
   faceBrick,
-  carModels,
   site,
   box,
   scene,
@@ -203,8 +202,6 @@ export function bayStreet({
       box(0.41, 0.41, 4.47, 4.66, soot, { x: u, z: -9.6, taper: 0.11 })
     }
   }
-  curbside(scene, carModels, point, turn)
-  if (carModels) for (const x of [28, 42, 57]) box(4.29, 1.77, 0.086, 0.094, 0x21262c, { x, z: -7.76, bevel: 0.39 })
   panes.finish()
   for (const [x, z, id, yaw] of [
     [18, -11.8, 2, 1.5],

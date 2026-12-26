@@ -3,14 +3,12 @@ import { distantCar } from './showcase-lod.js'
 import { cabinGeometry } from './showcase-cabins.js'
 import { acostaNorth, acostaSouth } from './acosta.js'
 import { deckHeight, deckOffset } from './showcase-bridge.js'
+import { profiles, finishes } from './fleet-data.js'
+import { bayAngle, bayPoint } from './bay-sites.js'
 
 // Each frame is shared by all vehicles of the same type, with a different
 // finish at every instance. Dimensions live with the model in Blender.
-const cars = ['Sedan', 'Sport', 'Utility', 'Pickup']
-const finishes = [
-  0xb9bcbf, 0xeceae1, 0xb5211d, 0x171e28, 0x8a1513, 0x28486a, 0x28413f, 0x8296aa, 0x515b66, 0xf3f0e9,
-  0x38495b, 0xebece8,
-]
+const cars = Object.keys(profiles)
 const sides = [-1, 1]
 
 export { loadCars } from './showcase-cabins.js'
@@ -21,6 +19,7 @@ export function bridgeTraffic(scene, assets, random) {
   const co = Math.cos(angle),
     si = Math.sin(angle)
   const body = new T.MeshPhysicalMaterial({
+    side: T.DoubleSide,
     metalness: 0.37,
     roughness: 0.31,
     clearcoat: 1,
@@ -58,7 +57,12 @@ export function bridgeTraffic(scene, assets, random) {
       vColor = color * mix(vec3(1.),instanceColor,paintMask);`,
       )
   }
-  const trim = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.28, roughness: 0.39 })
+  const trim = new T.MeshStandardMaterial({
+    side: T.DoubleSide,
+    vertexColors: true,
+    metalness: 0.28,
+    roughness: 0.39,
+  })
   // The Blender mesh encodes rubber, chrome and the light lenses as
   // vertex colours so that all fittings still draw in one instanced pass.
   trim.onBeforeCompile = (shader) => {
@@ -98,7 +102,12 @@ export function bridgeTraffic(scene, assets, random) {
       paint: batch(name + 'Paint', body, 48),
       glass: batch(name + 'Glass', glass, 48),
       trim: batch(name + 'Trim', trim, 48),
-      interior: batch(name + 'Cabin', cabin, 48, cabinGeometry(dims, assets.getObjectByName(name + 'Driver'))),
+      interior: batch(
+        name + 'Cabin',
+        cabin,
+        48,
+        cabinGeometry(dims, assets.getObjectByName(dims.pose + 'Driver')),
+      ),
       far: batch(name + 'Distance', distant, 48, distantCar(dims)),
     }
   })
@@ -135,26 +144,56 @@ export function bridgeTraffic(scene, assets, random) {
         })
       }
     }
+  // Three curb spaces on the Acosta tour use the same batches, without
+  // seated drivers or spinning wheels. The simulation has its own lots.
+  for (const [u, name, tint] of [
+    [28, 'GT', 0xcdd2d5],
+    [42, 'Cross', 0x21574a],
+    [57, 'Trail', 0x841e39],
+  ]) {
+    const [east, south] = bayPoint(u, -7.76)
+    fleet.push({
+      parked: new T.Vector3(east, 0.091, south),
+      family: families[cars.indexOf(name)],
+      speed: 0,
+      color: new T.Color(tint),
+    })
+  }
+  const frustum = new T.Frustum(),
+    view = new T.Matrix4(),
+    bounds = new T.Sphere(new T.Vector3(), 4)
   const wheel = new T.Object3D(),
     car = new T.Object3D(),
     matrix = new T.Matrix4(),
     contact = new T.Matrix4()
   return (time, camera) => {
+    camera.updateMatrixWorld()
+    frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     for (const draw of draws) draw.count = 0
-    for (const { start, speed, offset, side, family, color } of fleet) {
-      const s = ((((start - speed * time) % 1173) + 1173) % 1173) - 213
-      const width = deckOffset(s, offset)
-      const slope = deckOffset(s + 0.5, offset) - deckOffset(s - 0.5, offset)
-      const heading = angle - Math.atan(slope)
-      car.position.set(x + s * co + si * width, deckHeight(s) - 0.002, z + s * si - co * width)
+    for (const { start, speed, offset, side, family, color, parked } of fleet) {
+      let steer = 0
+      if (parked) {
+        car.position.copy(parked)
+        car.rotation.set(0, Math.PI - bayAngle, 0, 'YXZ')
+      } else {
+        const s = ((((start - speed * time) % 1173) + 1173) % 1173) - 213
+        const width = deckOffset(s, offset)
+        const slope = deckOffset(s + 0.5, offset) - deckOffset(s - 0.5, offset)
+        const heading = angle - Math.atan(slope)
+        car.position.set(x + s * co + si * width, deckHeight(s) - 0.002, z + s * si - co * width)
+        car.rotation.set(
+          0,
+          -heading + (side > 0 ? Math.PI : 0),
+          -side * Math.atan((deckHeight(s + 0.5) - deckHeight(s - 0.5)) / Math.hypot(1, slope)),
+          'YXZ',
+        )
+        // Steering angle as the bridge forks.
+        const bend = deckOffset(s + 1, offset) - 2 * width + deckOffset(s - 1, offset)
+        steer = Math.atan((-side * 2 * family.axle * bend) / Math.pow(1 + slope * slope, 1.5))
+      }
       const distance = car.position.distanceToSquared(camera.position)
-      if (distance > 900 * 900) continue
-      car.rotation.set(
-        0,
-        -heading + (side > 0 ? Math.PI : 0),
-        -side * Math.atan((deckHeight(s + 0.5) - deckHeight(s - 0.5)) / Math.hypot(1, slope)),
-        'YXZ',
-      )
+      bounds.center.copy(car.position)
+      if (distance > 900 * 900 || !frustum.intersectsSphere(bounds)) continue
       car.updateMatrix()
       if (distance < 380 * 380) {
         contact
@@ -172,11 +211,7 @@ export function bridgeTraffic(scene, assets, random) {
       paint.setMatrixAt(paint.count++, car.matrix)
       glass.setMatrixAt(glass.count++, car.matrix)
       trim.setMatrixAt(trim.count++, car.matrix)
-      interior.setMatrixAt(interior.count++, car.matrix)
-      // Ackermann centre angle for the front axle as the bridge forks.
-      const curvature =
-        (deckOffset(s + 1, offset) - 2 * width + deckOffset(s - 1, offset)) / Math.pow(1 + slope * slope, 1.5)
-      const steer = Math.atan(-side * 2 * axle * curvature)
+      if (!parked) interior.setMatrixAt(interior.count++, car.matrix)
       for (const a of sides)
         for (const b of sides) {
           wheel.position.set(a * axle, radius, b * track)

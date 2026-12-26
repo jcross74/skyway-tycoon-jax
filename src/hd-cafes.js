@@ -11,19 +11,11 @@ import {
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
-// East Bay, in window bay units along the same surveyed elevation as
-// hd-frontage. Skip the entrance bays (1, 4, 10), the record shop (6–8)
-// and the curb trees at 0.18, 3.69 and 10.70.
-const windows = [
-  0.66,
-  2.26,
-  2.74, // Orange Grove
-  3.24,
-  5.26,
-  5.74, // St. Johns Coffee
-  9.24,
-  11.49, // Low Tide
-]
+import { churchwell, edgeMatches } from './bay-parcels.js'
+
+// 301 E Bay, west half of the Churchwell façade. Three pairs of seats
+// clear the tree at 2 m, the recessed entrance and the lofts next door.
+const windows = [4.9, 10.98, 13.8]
 
 // One small shared mesh. Cup handles point out toward the diners. Place
 // the terracotta pots in the center to keep the sightline across the table.
@@ -57,23 +49,50 @@ function centerpiece() {
   return mergeGeometries(parts)
 }
 
-export function cafes(w, geo, props) {
+// The two graphics modes share one survey, including the tucked-in chairs
+// and the position and rotation of each place setting.
+export function cafeTerrace(w) {
+  const { start, end } = churchwell
   const building = w.scene.userData.blocks?.find(({ ring }) =>
-    ring.some(
-      ([x, z], i) =>
-        x === 798 &&
-        z === 2 &&
-        ring[(i + 1) % ring.length][0] === 861 &&
-        ring[(i + 1) % ring.length][1] === 18,
-    ),
+    ring.some((a, i) => {
+      const b = ring[(i + 1) % ring.length]
+      return edgeMatches(churchwell, a, b) || edgeMatches(churchwell, b, a)
+    }),
   )
-  if (!building || !props?.chair || !props.table) return () => {}
+  if (!building) return
+  const layout = windows.map((x, i) => {
+    // The walking line starts 2.45 m out from the wall. The tabletop
+    // ends at about 1.65 m. Pull chairs out along the façade, facing +Z.
+    const z = 1.16 + ((i % 3) - 1) * 0.037
+    const chairs = [-1, 1].map(s => {
+      const turn = Math.sin(i * 3.6 + s) * 0.155
+      const pull = 0.755 + Math.cos(i * 2.1 + s) * 0.057
+      return { x: x + s * pull, z: z + 0.04 * s, yaw: (-s * Math.PI) / 2 + turn }
+    })
+    return { x, z, yaw: (i % 2) * Math.PI + 0.11 * i, chairs }
+  })
+  function place(object) {
+    object.position.set(start[0], 0.046, start[1])
+    object.rotation.y = -Math.atan2(end[1] - start[1], end[0] - start[0])
+    object.visible = false
+    w.scene.add(object)
+  }
+  function visible(camera) {
+    const eye = camera?.isOrthographicCamera ? w : camera?.position
+    const { record } = building
+    return !!eye &&
+      (eye.x - start[0] - 8) ** 2 + (eye.z - start[1] - 2) ** 2 < 140 ** 2 &&
+      record.geometry.attributes.position.getY(record.first) >= 0
+  }
+  return { layout, place, visible }
+}
+
+export function cafes(w, geo, props) {
+  const terrace = cafeTerrace(w)
+  if (!terrace || !props?.chair || !props.table) return () => {}
   const group = new Group()
   group.name = 'East Bay café terraces'
-  group.position.set(798, 0.046, 2)
-  group.rotation.y = -Math.atan2(16, 63)
-  group.visible = false
-  w.scene.add(group)
+  terrace.place(group)
   const material = new MeshLambertMaterial({ vertexColors: true })
   function batch(name, geometry, count) {
     const mesh = new InstancedMesh(geometry, material, count)
@@ -88,29 +107,15 @@ export function cafes(w, geo, props) {
   if (!props.table.boundingBox) props.table.computeBoundingBox()
   const height = props.table.boundingBox.max.y
   const matrix = new Matrix4()
-  const pitch = Math.hypot(63, 16) / 12
-  windows.forEach((bay, i) => {
-    const x = pitch * bay
-    // Tuck the seats along the façade. The sidewalk walking line starts
-    // 2.45 m out from this wall, and the tabletop ends at about 1.65 m.
-    const z = 1.16 + ((i % 3) - 1) * 0.037
+  terrace.layout.forEach(({ x, z, yaw, chairs }, i) => {
     tables.setMatrixAt(i, matrix.makeTranslation(x, 0, z))
-    settings.setMatrixAt(i, matrix.makeRotationY((i % 2) * Math.PI + 0.11 * i).setPosition(x, height, z))
-    for (const s of [-1, 1]) {
-      // The chair model faces +Z. A little variation in angle and pullout
-      // avoids a rigid grid while keeping the space between tables clear.
-      const turn = Math.sin(i * 3.6 + s) * 0.155
-      const pull = 0.755 + Math.cos(i * 2.1 + s) * 0.057
-      matrix.makeRotationY((-s * Math.PI) / 2 + turn).setPosition(x + s * pull, 0, z + 0.04 * s)
-      seats.setMatrixAt(2 * i + (s + 1) / 2, matrix)
-    }
+    settings.setMatrixAt(i, matrix.makeRotationY(yaw).setPosition(x, height, z))
+    chairs.forEach((chair, j) => {
+      matrix.makeRotationY(chair.yaw).setPosition(chair.x, 0, chair.z)
+      seats.setMatrixAt(2 * i + j, matrix)
+    })
   })
-  const { record } = building
   return function update(camera) {
-    const eye = camera?.isOrthographicCamera ? w : camera?.position
-    group.visible =
-      !!eye &&
-      (eye.x - 829.5) ** 2 + (eye.z - 10) ** 2 < 140 ** 2 &&
-      record.geometry.attributes.position.getY(record.first) >= 0
+    group.visible = terrace.visible(camera)
   }
 }

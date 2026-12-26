@@ -1,8 +1,7 @@
 import { CanvasTexture, MeshLambertMaterial, SRGBColorSpace } from 'three'
 import { glazing, streetsideLight } from './hd-glazing.js'
 
-// Fictional businesses on ordinary blocks. Named destinations and their
-// signs stay on the surveyed landmark meshes.
+// Only use the generic names outside the reserved Bay Street frontage.
 export const shops = [
   ['St. Johns Coffee', 0x193c34, 0x215749, 0],
   ['DUVAL BOOKS', 0x1a3343, 0x913e2d, 1],
@@ -15,10 +14,14 @@ export const shops = [
   ['MAGNOLIA', 0x443234, 0x6e2434, 3],
   ['Riverside Press', 0x1d3537, 0x245553, 1],
   ['LOW  TIDE', 0x26535a, 0x267770, 0],
-  ['ORANGE GROVE', 0x5c3022, 0xc3702d, 2],
-  ['First Coast Art', 0x22414d, 0x263848, 6],
-  ['PALM  &  PINE', 0x2c423b, 0x4e6743, 7],
 ]
+export const cinco = shops.length, lofts = cinco + 1, civic = lofts + 1
+const addresses = [
+  ['CINCO DE MAYO', 0x833c23, 0x993724, 0],
+  ['CHURCHWELL  LOFTS', 0x252e2a, 0x283a37, 8],
+  ['501 EAST BAY STREET', 0x473e36],
+]
+export const tenants = [...shops, ...addresses]
 
 // A shared atlas. Top half is signwriting, bottom half the views into
 // individual shops. Leave margins for mipmaps and view-dependent parallax.
@@ -37,7 +40,7 @@ function shopAtlas(compact) {
     c.arc(x, y, radius, 0, 2 * Math.PI)
     c.fill()
   }
-  const signs = [...shops, ['THE PLAZA', 0xeee0bc], ['THE PLAZA   ·   400 EAST BAY STREET', 0x492b22]]
+  const signs = [...tenants, ['THE PLAZA', 0xeee0bc], ['THE PLAZA   ·   400 EAST BAY STREET', 0x492b22]]
   signs.forEach(([text, base], i) => {
     c.save()
     c.translate((i % 2) * 1024, (i >> 1) * 128)
@@ -169,7 +172,8 @@ export const sign = 1,
 export function shopMaterial(scene, compact = false) {
   const atlas = shopAtlas(compact)
   const material = new MeshLambertMaterial({ vertexColors: true })
-  material.customProgramCacheKey = () => 'HD shop windows'
+  if (compact) material.defines = { COMPACT_SHOPS: '' }
+  material.customProgramCacheKey = () => compact ? 'Compact shop windows' : 'HD shop windows'
   material.onBeforeCompile = (shader) => {
     shader.uniforms.shopAtlas = { value: atlas }
     shader.uniforms.shopNight = scene.userData.windowLight
@@ -200,7 +204,13 @@ const surfaces = /* glsl */ `
     vec3 view=inverseTransformDirection(eye,viewMatrix);
     vec3 n=inverseTransformDirection(normal,viewMatrix);
     float grazing=1.-saturate(dot(n,view));
-    vec3 room=roomHit(n,view,(shopUV-.5)*.72,vec2(.31,.45));
+    #ifdef COMPACT_SHOPS
+      // The overhead lens looks down through the display. Put the
+      // merchandise on a shallow shelf just behind the window.
+      vec3 room=roomHit(n,view,(shopUV-.5)*.84,vec2(.105,.095));
+    #else
+      vec3 room=roomHit(n,view,(shopUV-.5)*.72,vec2(.31,.45));
+    #endif
     // Reproject the rear shelves onto the reveals. The shelf depth stays
     // inside the atlas tile even looking along a street at a shallow angle.
     vec2 back=room.xy*(.69+.27*room.z);
@@ -212,6 +222,14 @@ const surfaces = /* glsl */ `
     vec3 reflected=glassImage(shopSky,n,view,uv,level,2.,.89,shopNight*shopNight);
     float frame=smoothstep(0.,.036,.5-max(abs(uv.x),abs(uv.y)));
     float shelter=1.-smoothstep(.48,1.,shopUV.y)*.42;
+    #ifdef COMPACT_SHOPS
+      // Darken the recess below the awning and catch the lip of the
+      // brass frame. Keep the display visible through the darker glass.
+      float reveal=smoothstep(0.,.083,min(shopUV.x,1.-shopUV.x));
+      shelter*=.63+.37*reveal;
+      reflected*=vec3(.69,.86,.94)*(.5+.50*shopUV.y);
+      interior*=(1.23-.54*shopNight)*(.42+.58*reveal);
+    #endif
     diffuseColor.rgb=vec3(.012,.026,.035);
     totalEmissiveRadiance+=reflected*(.63+.37*frame)*shelter;
     totalEmissiveRadiance+=interior*(.63+shopNight*1.18)*(1.-.76*grazing)*(.32+.68*room.z)*(.51+.49*frame);

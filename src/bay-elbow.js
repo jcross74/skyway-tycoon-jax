@@ -1,8 +1,39 @@
 import { bayAngle, bayPoint, holmes } from './bay-sites.js'
+import { parkedCar } from './parked-cars.js'
+import { finishes } from './fleet-data.js'
+
+// The city lot at 112 E Bay is across from the Holmes Building. Keep
+// the Ocean sidewalk clear and leave a drive aisle on the east end.
+// https://dtjax.com/poi/bay-and-ocean-lot/
+function oceanLot(kit) {
+  const { site, block, sign } = kit
+  const [x, z] = bayPoint(43.5, 26.5)
+  site(30.325 - z / 110900, -81.66 + x / 96150, 10, bayAngle)
+  block(59, 23, 0, 0.116, 0x585f64)
+  block(1.4, 23, 0.116, 0.29, 0xb4b0a8, { x: -28.8 })
+  block(51.2, 0.35, 0.116, 0.28, 0xb4b0a8, { x: -1.4, z: -11.3 })
+  const occupied = [[0, 2, 5, 6, 9, 11, 13, 15], [1, 4, 8, 10, 14]]
+  for (const [row, slots] of occupied.entries()) {
+    const side = row ? 1 : -1
+    for (let i = 0; i <= 16; i++) {
+      const x = i * 3.2 - 27
+      block(0.096, 6.3, 0.116, 0.128, 0xd8d8d0, { x, z: 6.65 * side })
+      if (!slots.includes(i)) continue
+      const yaw = (i + row) % 3 ? side * Math.PI / 2 : -side * Math.PI / 2
+      parkedCar(kit, x + 1.6, side * 6.65, 0.116, yaw, finishes[(i * 5 + row + 3) % finishes.length])
+    }
+  }
+  for (const x of [-24, -20]) block(0.12, 0.12, 0.116, 2.64, 0x2e373b, { x, z: -10.55 })
+  block(5.2, 0.16, 1.03, 2.64, 0x173047, { x: -22, z: -10.55 })
+  sign('BAY & OCEAN LOT', -22, 2.1, -10.65, 4.6, 0.57, Math.PI, 0xfdf9ef)
+  sign('112 E BAY ST', -22, 1.49, -10.65, 3.2, 0.34, Math.PI, 0xfdf9ef)
+}
 
 // East Bay's north sidewalk faces local +Z. The façades all share the
 // downtown mesh, glazing shader and dusk pass, including the pub windows.
-export function addBayElbow({ site, point, block, beam, disk, sign, lamp, paint, triangle, both }) {
+export function addBayElbow(kit) {
+  oceanLot(kit)
+  const { site, point, block, beam, disk, sign, lamp, paint, triangle, both } = kit
   const ink = 0x172f38,
     limestone = 0xf3ddb3,
     bronze = 0xb48454

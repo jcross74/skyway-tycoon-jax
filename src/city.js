@@ -7,6 +7,7 @@ import { cityMaterials, splitDistricts } from './city-facades.js'
 import { addLandmarks, palmCrown } from './landmarks.js'
 import { addBridges } from './bridges.js'
 import { connections, pathFor } from './game.js'
+import { bayParcel, memorial } from './bay-parcels.js'
 
 const { minX, minZ, maxX, maxZ } = terrainBounds
 const width = maxX - minX,
@@ -445,23 +446,27 @@ export function cityBlocks(scene, geo, excluded, boxes, facade) {
         ),
     )
     const big = max > 1150
-    const height =
+    // Keep the random sequence stable for buildings outside the survey.
+    const parcel = bayParcel(x, z, ring)
+    const generatedHeight =
       h > 5
         ? h * 1.38
         : Math.round((big ? 16 : 11) + random() * (big ? 22 : 11) + urban * (big ? 62 : 40) * random())
-    const wall = pick(
+    const height = parcel?.height ?? generatedHeight
+    const paintColor = pick(
       [0xe6d8c0, 0xc7b295, 0xd4d3cd, 0xf4f2e9, 0xe8e4d9, 0xb46f56, 0xe4b294, 0xaac1bd],
       random,
     )
+    const wall = parcel?.wall ?? paintColor
     const roof = pick(
       big || height > 25
         ? [0xbab7ac, 0xd3d6d4, 0xded5c6, 0x899fa4, 0xf3f0e9, 0xb79e86]
         : [0xad6a47, 0xca734b, 0x706967, 0x8d6758, 0x66878a, 0x526271, 0x7e8487, 0xb6b3ae],
       random,
     )
-    const hip = !big && urban < 0.45 && h <= 5 && hipRoof(ring, height)
+    const hip = !parcel && !big && urban < 0.45 && h <= 5 && hipRoof(ring, height)
     const eaves = hip ? height - hip.rise : height
-    const floors = Math.max(1, Math.round(eaves / 6.2))
+    const floors = parcel?.floors ?? Math.max(1, Math.round(eaves / 6.2))
     const ribbon = height > 32 && (roof === 0x899fa4 || roof === 0xf3f0e9 || roof === 0xd3d6d4)
     function add(p, y, u, v) {
       pos.push(p[0], y, p[1])
@@ -473,7 +478,7 @@ export function cityBlocks(scene, geo, excluded, boxes, facade) {
       const a = ring[i],
         b = ring[(i + 1) % ring.length],
         width = Math.hypot(a[0] - b[0], a[1] - b[1]),
-        bays = Math.round(width / 5.5) * (ribbon ? -1 : 1)
+        bays = parcel === memorial ? 0 : Math.round(width / 5.5) * (ribbon ? -1 : 1)
       const v = pos.length / 3
       // Reject the insides on the GPU. Keep each footprint's corner
       // sequence intact for the sightline and track clearance queries.

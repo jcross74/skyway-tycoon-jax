@@ -1,22 +1,22 @@
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
 
-// Keep the map independent of the GLB download. These dimensions and cabin
-// stations match the Blender paint meshes, including the offset overhangs.
+import { profiles } from './fleet-data.js'
+export { profiles }
+
 export const families = {
   sedan: 'Sedan',
   suv: 'Utility',
   van: 'Utility',
   convertible: 'Sport',
   pickup: 'Pickup',
+  fastback: 'GT',
+  crossover: 'Cross',
+  threeRow: 'Summit',
+  electric: 'Volt',
+  offroad: 'Trail',
 }
-export const trafficScale = (family) => (family === 'Pickup' ? 1.4 : 1.5)
-export const profiles = {
-  // [length, width, height, front, belt, back, rear post, front post, screen, axle, wheel radius]
-  Pickup: [5.885, 2.03, 1.96, 2.803, 1.298, -1.128, -1.024, 0.695, 1.36, 1.847, 0.407],
-  Sedan: [4.97, 1.862, 1.45, 2.39, 0.915, -2.145, -0.912, 0.186, 1.193, 1.415, 0.343],
-  Sport: [4.81, 1.915, 1.397, 2.345, 0.913, -1.966, -0.885, 0.056, 0.945, 1.36, 0.342],
-  Utility: [4.6, 1.855, 1.701, 2.255, 1.049, -2.064, -1.642, 0.411, 1.218, 1.345, 0.365],
-}
+export const pickupBody = (family) => ['Pickup', 'Volt', 'Trail'].includes(family)
+export const trafficScale = (family) => (pickupBody(family) ? 1.4 : 1.5)
 
 // At map scale a moving car is about three pixels long. Fold the lenses
 // into the four angled corners so they stay visible from above at dusk.
@@ -71,8 +71,8 @@ export function mapCar(type, paint, medium = false) {
   face(deck.reverse(), paint)
   const roof = ring(rearPost, frontPost, height, half - 0.235, 0.1)
   band(ring(back, screen, belt, half - 0.11, 0.11), roof, glass)
-  face(roof.reverse(), paint)
-  if (family === 'Pickup') {
+  face(roof.reverse(), family === 'Utility' || family === 'Cross' ? rubber : paint)
+  if (pickupBody(family)) {
     const a = tail + 0.16,
       b = back - 0.095,
       y = belt + 0.012,

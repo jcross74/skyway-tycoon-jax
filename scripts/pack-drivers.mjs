@@ -6,7 +6,7 @@ import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as T from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { fleetLoader } from '../src/showcase-cabins.js'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { readCommuter, commuterMesh } from '../src/commuter.js'
 
@@ -18,7 +18,7 @@ const bytes = (name) => {
   const data = readFileSync(new URL(name, folder))
   return data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength)
 }
-const cars = await new GLTFLoader().parseAsync(bytes('acosta-cars.glb'), '')
+const cars = await fleetLoader().parseAsync(bytes('acosta-cars.glb'), '')
 const scene = new T.Scene()
 
 function atlas(path) {

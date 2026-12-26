@@ -8,7 +8,7 @@ In reduced graphics, the overhead camera picks up the full sun cycle and texture
 
 Reduced close-ups use the same building footprints, window heights and curved glass normals as full graphics. The office interiors load once on approach. From 5 pixels per unit, up to five nearby street sections draw signs, awnings and shop windows from a single 1024 × 1024 texture. Upper floors use the window shader for trim. A shop follows the cutaway of its parent building.
 
-The nearest cars keep the Blender bodies, seats, drivers and turning wheels. Reduced graphics draws the outward-facing glass once. At middle distances, each model uses a single instanced mesh with a separate mask for window reflections. The mesh changes in place when switching graphics settings, preserving the position, paint and brake state of each car. The overview keeps its original fleet.
+The nearest cars keep the Blender bodies, seats, drivers and turning wheels. Reduced graphics draws the outward-facing glass once. At middle distances, each model uses a single instanced mesh with a separate mask for window reflections. The mesh changes in place when switching graphics settings, preserving the position, paint and brake state of each car. The WebGL overview uses nine small silhouettes derived from the same dimensions. The 2D compatibility map retains its original sprites.
 
 Nearby sabal palms and live oaks use two instanced batches. The compact palm uses the same fan pattern as the close-up model, painted into the existing 768 × 768 tree atlas. The overhead camera sees 24 fronds on each palm. The palm and oak stay at 128 and 170 triangles respectively.
 
@@ -34,7 +34,7 @@ To regenerate the lightweight coach, run `blender --background --factory-startup
 | PBR Material Library Vol. 1, Renovex, Part 1 | The formwork and smooth concrete tiles carry relief, surface color variation and roughness for the guideway, supports and station foundations. |
 | Realistic Fan Palm Tree, ZFR Digital Arts | The nearest fan palms use the trunk texture with locally generated fronds. |
 | Realistic Modern Character Pack, Chandan kumar singh | Eleven rigged characters for nearby pedestrians, station passengers and people riding the train. |
-| Acosta-Traffic, Showcase-102 and River-Fleet | Original Blender models. City vehicles and boats are scaled to the simulated streets, platforms and river. |
+| East Bay vehicles, Showcase-102 and River-Fleet | Original Blender models. City vehicles and boats are scaled to the simulated streets, platforms and river. |
 
 The local build uses six purchased Synty POLYGON models. The Shopping Plaza shelter faces a surveyed street at eligible stops. Shops supplies the East Bay tables and chairs. Palm City supplies the Northbank floating deck and railings. Pro Racer supplies the three ticket booths. These are decorative placements for the game and do not add bus or ferry service. Shelter sites refresh when the network changes and skip stops without a clear curb.
 
@@ -49,9 +49,24 @@ node scripts/hd-verge.mjs "/path/to/Game Assets/KayKit_Forest_Nature_Pack_1.0_SO
 node scripts/pack-windows.mjs "/path/to/Downtown City MegaKit[Source].zip"
 node scripts/pack-concrete.mjs "/path/to/PBR_Material_Library_Vol1_Part1_Brick_Concrete_Stone_Wood.zip"
 node scripts/pack-palm.mjs "/path/to/zfr_palm_tree.zip"
-blender --background --factory-startup --python-exit-code 1 --python scripts/showcase-cars.py
 blender --background --factory-startup --python-exit-code 1 --python scripts/hd-boats.py
 ```
+
+## East Bay vehicles
+
+The browser and [Unreal study](Unreal/EastBay/README.md) share the nine original Blender body designs. The browser loads only a compressed mesh file and four seated drivers at street scale. It instances one wheel design at the appropriate radius for each model. Paint, brake lights and wheel rotation vary by vehicle. Full and Reduced keep at most eight and four detailed cars in a perspective view, respectively. The overhead camera allows sixteen and eight. Other visible vehicles use the lighter designs in `src/showcase-lod.js`.
+
+To rebuild the browser fleet from the East Bay Blender export and its matching scene manifest, run these commands from the repository root after installing the project dependencies.
+
+```sh
+blender --background Unreal/EastBay/Art/Export/EastBay.blend --python-exit-code 1 --python scripts/fleet-source.py
+node scripts/pack-fleet.mjs
+node --test tests/showcase-lod.test.js tests/city-traffic-models.test.js tests/scenic-commuters.test.js
+```
+
+The packer writes `public/acosta-cars.glb` and `src/fleet-data.js` together. The previous four-model Blender study stays in `models/`. Its generator writes only there.
+
+See [Bay Street addresses and references](BAY-STREET.md) for the storefronts and lot shown in the drive.
 
 ## Commuters
 

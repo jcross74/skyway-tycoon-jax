@@ -46,6 +46,15 @@ function grain(source, tile) {
       uv +
       'uniform sampler2D cityGrain;\n' +
       shader.fragmentShader.replace(slot, street + '\n' + slot)
+        .replace('#include <opaque_fragment>', `
+          // Keep the sky fill on people, but let the pavement pick up
+          // cooler shadows below branches, awnings and guideways.
+          #ifdef USE_SHADOWMAP
+            outgoingLight -= reflectedLight.indirectDiffuse * vec3(.32,.25,.18);
+            outgoingLight += reflectedLight.directDiffuse * .18;
+          #endif
+          #include <opaque_fragment>
+        `)
   }
   return material
 }
@@ -157,13 +166,14 @@ export function reducedLight(w, geo) {
     anchor,
     budget,
     allowShadows = true
-  let coaches, pending, river, trees, shops, shopLoad
+  let coaches, pending, river, trees, shops, cafes, shopLoad
   const glass = streetsideLight(w.scene).value
   function preloadShops() {
     if (!geo?.roads || !w.scene.userData.blocks?.length) return
-    return shopLoad ??= import('./hd-frontage.js')
-      .then(({ frontage }) => {
+    return shopLoad ??= Promise.all([import('./hd-frontage.js'), import('./reduced-cafes.js')])
+      .then(([{ frontage }, { reducedCafes }]) => {
         shops = frontage(w, geo, true)
+        cafes = reducedCafes(w)
         w.dirty = true
       })
       .catch((error) => console.warn('Keeping map storefronts.', error))
@@ -204,6 +214,7 @@ export function reducedLight(w, geo) {
       if (!reduced) {
         glass.set(-.8, .17, .57, -1)
         shops?.(null)
+        cafes?.(null)
         river?.(null)
         trees?.(null)
         coaches?.(null)
@@ -225,6 +236,7 @@ export function reducedLight(w, geo) {
       const storefronts = next && w.scale * camera.zoom >= 5
       if (storefronts && !shopLoad) preloadShops()
       shops?.(storefronts ? camera : null)
+      cafes?.(storefronts && (!budget || allowShadows) ? camera : null)
       const close = crossing || (next && w.scale * camera.zoom >= 4)
       if (close && !pending && w.trains?.length) preload()
       // Reuse the frame-time guard for lights and curb decoration. Keep
@@ -249,11 +261,24 @@ export function reducedLight(w, geo) {
       const cast = allowShadows && (w.night || 0) < 0.74
       renderer.shadowMap.enabled = sun.castShadow = cast
       if (cast) {
-        shadow.intensity = 0.79 * (1 - (w.night || 0) ** 2)
-        if (w.shadowAt !== anchor || last.distanceToSquared(direction) > 0.0009) {
+        // Spend the same 1024² map on the block in view. Leave enough
+        // margin to move between refreshes and snap the radius to steps
+        // so a small zoom doesn't continually invalidate the cache.
+        const local = camera === w.camera && storefronts && w.st > 0
+        const reach = local ? Math.hypot(camera.right, camera.top / w.st) / camera.zoom : Infinity
+        const radius = Math.min(w.shadowAt.r, Math.ceil((reach + 32) / 16) * 16)
+        const tight = radius < w.shadowAt.r
+        const target = sun.target.position
+        const moved = tight && (target.x - w.x) ** 2 + (target.z - w.z) ** 2 > 24 ** 2
+        shadow.intensity = 0.98 * (1 - (w.night || 0) ** 2)
+        if (w.shadowAt !== anchor || moved || shadow.camera.right !== radius ||
+          last.distanceToSquared(direction) > 0.0009) {
           anchor = w.shadowAt
           last.copy(direction)
-          staticSun(w, direction, anchor.r)
+          const center = tight ? w : anchor
+          target.set(center.x, 0, center.z)
+          staticSun(w, direction, radius)
+          if (tight) shadow.radius = 1.05
         }
       } else {
         anchor = null

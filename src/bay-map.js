@@ -61,6 +61,7 @@ export function bayMap({ site, block, wall, cap, sign, both }, buildings) {
   shop(west + width / 2, front - depth / 2, 14)
   block(width, depth, 0, 12.58, 0xd6bf9c)
   block(width + 1, depth + 1, 8.7, 9.35, bone)
+  sign('COWFORD CHOPHOUSE', 0, 4.94, depth / 2 + 0.2, 9.82, 0.79, 0, 0x211d1a, 0xfff2c8)
   block(14, 10.1, 12.58, 16.48, 0x323133, { x: 1.1, z: -3.1 })
   for (const side of both)
     for (let j = -2; j <= 2; j++) {
@@ -75,6 +76,7 @@ export function bayMap({ site, block, wall, cap, sign, both }, buildings) {
   shop(holmes.west + pitch * 2.5, front - holmes.depth / 2, 18)
   block(5 * pitch, holmes.depth, 0, 11.55, 0xac5835)
   block(5 * pitch, 2.2, 3.5, 4, 0x56352a, { z: holmes.depth / 2 + 0.9 })
+  sign('THE ALBATROSS', 2 * pitch, 3.74, holmes.depth / 2 + 2.02, 4.4, 0.44, 0, bone, 0x44271d)
   for (let i = -2; i <= 2; i++) {
     block(pitch - 0.6, 0.9, 11.5, 12.42, bone, { x: i * pitch, z: 13 })
     for (const j of [-1, 0, 1]) block(1.3, 0.26, 5.5, 8.41, glass, { x: i * pitch + 1.88 * j, z: 13.5 })

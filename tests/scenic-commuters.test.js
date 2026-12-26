@@ -43,15 +43,16 @@ test('the scenic cast loads only compact models and shares outfits without shari
   assert.deepEqual(head, still)
 })
 
-test('each moving vehicle carries a different pack driver in the existing interior draw', async (t) => {
-  t.mock.method(GLTFLoader.prototype, 'loadAsync', async (path) =>
-    new GLTFLoader().parseAsync(await bytes(path), ''),
-  )
+test('the nine bodies fit four seated drivers in the existing interior draw', async (t) => {
+  t.mock.method(GLTFLoader.prototype, 'loadAsync', async function (path) {
+    return this.parseAsync(await bytes(path), '')
+  })
   const assets = await loadCars()
   const people = new Set()
-  for (const family of ['Sedan', 'Sport', 'Pickup', 'Utility']) {
-    const driver = assets.getObjectByName(family + 'Driver')
-    const dims = assets.getObjectByName(family + 'Paint').userData
+  const bodies = assets.children.filter(o => o.name.endsWith('Paint'))
+  assert.equal(bodies.length, 9)
+  for (const { userData: dims } of bodies) {
+    const driver = assets.getObjectByName(dims.pose + 'Driver')
     people.add(driver.userData.commuter)
     const empty = cabinGeometry(dims)
     const occupied = cabinGeometry(dims, driver)
@@ -60,7 +61,11 @@ test('each moving vehicle carries a different pack driver in the existing interi
     assert.equal(occupied.groups.length, 0)
     assert.ok(occupied.attributes.normal.array.every(Number.isFinite))
     const { min, max } = driver.geometry.boundingBox
-    assert.ok(max.y < dims.height - 0.08 && max.y > dims.belt + 0.25)
+    const positions = occupied.attributes.position
+    let crown = -Infinity
+    for (let i = empty.attributes.position.count; i < positions.count; i++)
+      crown = Math.max(crown, positions.getY(i))
+    assert.ok(crown < dims.height - 0.08 && crown > dims.belt + 0.25)
     assert.ok(min.z > -0.3 && max.z < 0.3)
     assert.ok(max.x > 0.5 && max.x < 0.66)
   }

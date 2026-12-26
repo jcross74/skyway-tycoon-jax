@@ -1,4 +1,4 @@
-"""Original Acosta traffic. Run with Blender --background --factory-startup --python scripts/showcase-cars.py"""
+"""Legacy four-car study. For browser traffic use fleet-source.py and pack-fleet.mjs."""
 import bpy
 from math import cos, sin, pi, sqrt
 from mathutils import Vector
@@ -578,7 +578,7 @@ for name, (vertices, indices, colors) in parts.items():
     bpy.context.scene.collection.objects.link(obj)
     print(name, sum(len(f)-2 for f in indices), 'triangles')
 bpy.context.view_layer.update()
-bpy.ops.export_scene.gltf(filepath=str(root/'public'/'acosta-cars.glb'), export_format='GLB',
+bpy.ops.export_scene.gltf(filepath=str(root/'models'/'Acosta-Traffic.glb'), export_format='GLB',
                           export_vertex_color='ACTIVE', export_lights=False, export_cameras=False,
                           export_extras=True)
 # Keep all four vehicles separated when opening the source model in Blender.

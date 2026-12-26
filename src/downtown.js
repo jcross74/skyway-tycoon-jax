@@ -37,6 +37,22 @@ export function addDowntown(kit) {
       disk(x + dx, -5, 1.17, height + 1.56, height + 1.67, metal, 12)
     }
     block(width, 1.12, 5.4, 5.92, 0x124541, { x, z: 15.23 })
+    // 331, 333 and 335 East Bay share the block east of Decca. Keep the
+    // doors on existing window bays and their shades below the cornice.
+    for (const [name, u, span, paint, letters] of [
+      ['LIVE BAR', 17.85, 6.2, 0x311f26, 0xff8581],
+      ['MYTH', 33.45, 5.3, 0x171825, 0xe2ddff],
+      ['ELEMENT BISTRO + BAR', 49.05, 11.6, 0x223a37, cream],
+    ]) {
+      block(3.1, 0.36, 0.06, 4.35, paint, { x: u, z: 14.98 })
+      for (const side of both) {
+        block(1.3, 0.25, 0.33, 3.85, glass, { x: u + side * 0.73, z: 15.11 })
+        block(0.066, 0.14, 0.95, 1.59, brass, { x: u + side * 0.25, z: 15.29 })
+      }
+      block(span + 0.45, 1.84, 4.11, 4.36, paint, { x: u, z: 15.82 })
+      block(span, 0.21, 4.35, 5.54, paint, { x: u, z: 16.62 })
+      sign(name, u, 4.94, 16.74, span - 0.35, 1.01, 0, letters, paint)
+    }
   }
   block(15.8, 30, 0, 13.8, brick)
   for (const y of [1, 7.3, 13.6]) block(16.1, 30.4, y, y + 0.42, stone)
